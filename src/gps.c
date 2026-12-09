@@ -33,9 +33,12 @@ char        gps_hdop_str[8]                   = { '\0' };
 uint8_t     num_sats                          = 0;
 uint32_t    gga_frames                        = 0;
 
-static size_t gps_line_len    = 0;
-int8_t        gps_time_offset = 0; // -14/+14
-static int8_t gps_day_offset  = 0; // -1/+1
+static size_t   gps_line_len       = 0;
+static uint32_t gps_bin_bytes_left = 0;
+static bool     gps_frame_received = false;
+static bool     gps_idle_noise     = false;
+int8_t          gps_time_offset    = 0; // -14/+14
+static int8_t   gps_day_offset     = 0; // -1/+1
 
 // Store last frame receive time
 uint32_t last_frame_receive_time = 0;
@@ -53,6 +56,12 @@ static volatile bool gps_first_gps_uart_rx = false;
 
 #define FIFO_BUFFER_SIZE 1024
 
+#if FIFO_BUFFER_SIZE == 0
+#error "FIFO_BUFFER_SIZE must not be zero"
+#elif (FIFO_BUFFER_SIZE & (FIFO_BUFFER_SIZE - 1u)) != 0
+#warning "FIFO_BUFFER_SIZE is not a power of two; modulo may be slower"
+#endif
+
 #if FIFO_BUFFER_SIZE != APP_TX_DATA_SIZE
 #error "USB CDC TX buffer size must match FIFO_BUFFER_SIZE. Change CDC TX buffer size in CubeMX."
 #endif
@@ -63,25 +72,19 @@ typedef struct {
     size_t  write;
 } fifo_buffer_t;
 
-typedef enum { FIFO_WRITE, FIFO_READ } fifo_operation;
-
 static volatile fifo_buffer_t fifo_buffer_gps  = { 0 };
 static volatile fifo_buffer_t fifo_buffer_comm = { 0 };
 
 static void gps_cdc_rx_callback(const uint8_t* buf, uint32_t len);
 
-static size_t fifo_next(volatile const fifo_buffer_t* fifo, fifo_operation op)
+static inline size_t fifo_next(size_t index)
 {
-    if (op == FIFO_WRITE) {
-        return (fifo->write + 1) % FIFO_BUFFER_SIZE;
-    } else {
-        return (fifo->read + 1) % FIFO_BUFFER_SIZE;
-    }
+    return (index + 1u) % FIFO_BUFFER_SIZE;
 }
 
-static bool fifo_write(volatile fifo_buffer_t* fifo, const uint8_t c)
+static inline bool fifo_write(volatile fifo_buffer_t* fifo, const uint8_t c)
 {
-    size_t next = fifo_next(fifo, FIFO_WRITE);
+    size_t next = fifo_next(fifo->write);
     if (next == fifo->read) {
         return false;
     }
@@ -90,13 +93,13 @@ static bool fifo_write(volatile fifo_buffer_t* fifo, const uint8_t c)
     return true;
 }
 
-static bool fifo_read(volatile fifo_buffer_t* fifo, uint8_t* c)
+static inline bool fifo_read(volatile fifo_buffer_t* fifo, uint8_t* c)
 {
     if (fifo->read == fifo->write) {
         return false;
     }
     *c         = fifo->buffer[fifo->read];
-    fifo->read = fifo_next(fifo, FIFO_READ);
+    fifo->read = fifo_next(fifo->read);
 
     return true;
 }
@@ -222,10 +225,19 @@ static void gps_reconfigure_uart(UART_HandleTypeDef *huart, uint32_t baudrate)
     }
 }
 
+static void gps_reset_parser(void)
+{
+    gps_line_len       = 0u;
+    gps_bin_bytes_left = 0u;
+    gps_frame_received = false;
+    gps_idle_noise     = false;
+}
+
 static void gps_reconfigure_gps_uart(uint32_t baudrate)
 {
     gps_reconfigure_uart(&huart3, baudrate);
     gps_first_gps_uart_rx = true;
+    gps_reset_parser();
     gps_start_gps_rx();
 }
 
@@ -747,6 +759,124 @@ static void gps_run_pgdos(uint8_t* buf, size_t* buf_offset, size_t buf_size)
     }
 }
 
+#define GPS_BINARY_HEADER_SIZE  6u
+#define GPS_NMEA_START          ((uint8_t)'$')
+#define GPS_CASIC_SYNC1         0xBAu
+#define GPS_CASIC_SYNC2         0xCEu
+#define GPS_UBX_SYNC1           0xB5u
+#define GPS_UBX_SYNC2           0x62u
+#define GPS_CASIC_LENGTH_OFFSET 2u
+#define GPS_UBX_LENGTH_OFFSET   4u
+#define GPS_CASIC_CHECKSUM_SIZE 4u
+#define GPS_UBX_CHECKSUM_SIZE   2u
+
+#if GPS_BINARY_HEADER_SIZE > MAX_GPS_LINE
+#error "GPS binary header must fit in gps_line"
+#endif
+
+static inline bool gps_is_message_start(uint8_t c)
+{
+    return c == GPS_NMEA_START || c == GPS_CASIC_SYNC1 || c == GPS_UBX_SYNC1;
+}
+
+static inline void gps_parser_start(uint8_t c)
+{
+    gps_line[0] = (char)c;
+    gps_line_len = 1u;
+    gps_idle_noise = false;
+}
+
+// Returns true if a complete frame has been received and processed, false otherwise.
+static inline bool gps_parser_consume_byte(uint8_t c)
+{
+    // If we are in the middle of receiving a binary frame, just count down the remaining bytes
+    if (gps_bin_bytes_left != 0u) {
+        --gps_bin_bytes_left;
+        if (gps_bin_bytes_left == 0u) {
+            gps_frame_received = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    // If we are at the start of a new frame, check if the incoming byte is a valid start character
+    if (gps_line_len == 0u) {
+        if (gps_is_message_start(c)) {
+            gps_parser_start(c);
+        } else if (gps_frame_received && !gps_idle_noise) {
+            ++gps_invalid_frames;
+            gps_idle_noise = true;
+        }
+        return false;
+    }
+
+    // If we are in the middle of receiving a NMEA frame, append the byte to the line buffer
+    if (gps_line[0] == GPS_NMEA_START) {
+        // If we receive a new start character while in the middle of a NMEA frame, treat it as an invalid frame and start a new one
+        if (gps_is_message_start(c)) {
+            ++gps_invalid_frames;
+            gps_parser_start(c);
+        } else if (gps_line_len < MAX_GPS_LINE - 1u) {
+            gps_line[gps_line_len++] = (char)c;
+
+            // If we receive a newline character, we have a complete NMEA frame
+            if (c == '\n') {
+                gps_line[gps_line_len] = '\0';
+                gps_process(gps_line);
+                gps_line_len = 0u;
+                gps_frame_received = true;
+                return true;
+            }
+        } else {
+            // If the line buffer is full, treat it as an invalid frame and reset the buffer
+            ++gps_invalid_frames;
+            gps_line_len = 0u;
+        }
+        return false;
+    }
+
+    // If we are in the middle of receiving a binary frame, check if the incoming byte is the expected second sync byte
+    bool is_casic = (uint8_t)gps_line[0] == GPS_CASIC_SYNC1;
+    uint8_t expected_sync2 = is_casic ? GPS_CASIC_SYNC2 : GPS_UBX_SYNC2;
+
+    if (gps_line_len == 1u && c != expected_sync2) {
+        ++gps_invalid_frames;
+        gps_line_len = 0u;
+        if (gps_is_message_start(c)) {
+            gps_parser_start(c);
+        }
+        return false;
+    }
+
+    // Just a sanity check to make sure we don't overflow the line buffer while receiving the binary header
+    if (gps_line_len >= GPS_BINARY_HEADER_SIZE) {
+        ++gps_invalid_frames;
+        gps_line_len = 0u;
+        return false;
+    }
+
+    // If we have received the complete binary header, calculate the payload length and set the number of bytes left to receive
+    gps_line[gps_line_len++] = (char)c;
+    if (gps_line_len != GPS_BINARY_HEADER_SIZE) {
+        return false;
+    }
+
+    uint8_t length_offset = is_casic ? GPS_CASIC_LENGTH_OFFSET : GPS_UBX_LENGTH_OFFSET;
+    uint16_t payload_length = (uint16_t)(uint8_t)gps_line[length_offset] |
+                              ((uint16_t)(uint8_t)gps_line[length_offset + 1u] << 8);
+
+    if (is_casic && (payload_length & 3u) != 0u) {
+        ++gps_invalid_frames;
+    } else {
+        uint8_t checksum_size = is_casic ? GPS_CASIC_CHECKSUM_SIZE : GPS_UBX_CHECKSUM_SIZE;
+        gps_bin_bytes_left    = (uint32_t)payload_length + checksum_size;
+    }
+
+    gps_line_len = 0u;
+    return false;
+}
+
 #define SEND_BUFFER_SIZE FIFO_BUFFER_SIZE
 static uint8_t send_buf[SEND_BUFFER_SIZE];
 static uint8_t comm_send_buf[SEND_BUFFER_SIZE];
@@ -757,26 +887,15 @@ void gps_run()
     uint8_t c;
 
     while (send_size < SEND_BUFFER_SIZE && fifo_read(&fifo_buffer_gps, &c)) {
-        gps_line[gps_line_len++] = c;
-        send_buf[send_size++]    = c;
-        if (c == '\n' && gps_line_len < MAX_GPS_LINE) {
-            gps_line[gps_line_len] = '\0';
-            gps_process(gps_line);
-            gps_line_len = 0;
-
+        send_buf[send_size++] = c;
+        if (gps_parser_consume_byte(c)) {
             // Try injecting a $PGDOS frame into the GPS data stream
             gps_run_pgdos(send_buf, &send_size, SEND_BUFFER_SIZE);
-
-            continue;
-        }
-        if (gps_line_len >= MAX_GPS_LINE) {
-            gps_line_len = 0;
-            return;
         }
     }
 
     // If no data is received from the GPS module, insert a new $PGDOS frame
-    if (send_size == 0 && gps_line_len == 0) {
+    if (send_size == 0 && gps_line_len == 0 && gps_bin_bytes_left == 0u) {
         gps_run_pgdos(send_buf, &send_size, SEND_BUFFER_SIZE);
     }
 
