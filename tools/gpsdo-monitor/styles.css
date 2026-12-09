@@ -13,11 +13,15 @@
   --good-bg: #dff7ec;
   --warn-bg: #fff2cc;
   --bad-bg: #ffe4df;
-  --shadow: 0 10px 24px rgba(24, 33, 42, 0.08);
+  --shadow: 0 1px 3px rgba(24, 33, 42, 0.06);
 }
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -34,6 +38,14 @@ textarea {
   font: inherit;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 button {
   min-height: 36px;
   border: 1px solid #b9c6d4;
@@ -42,6 +54,8 @@ button {
   color: var(--text);
   padding: 0 14px;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 button:hover:not(:disabled) {
@@ -76,7 +90,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 18px 24px;
+  padding: 16px 24px;
   background: #ffffff;
   border-bottom: 1px solid var(--line);
 }
@@ -136,6 +150,7 @@ h2 {
   border-radius: 6px;
   padding: 0 10px;
   background: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
 main {
@@ -188,6 +203,26 @@ main {
   box-shadow: var(--shadow);
 }
 
+.atgm-header-panel {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.atgm-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.header-feedback {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+}
+
 .status-strip,
 .metrics-grid,
 .workspace {
@@ -197,7 +232,7 @@ main {
 
 .status-strip {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .summary-item,
@@ -221,13 +256,35 @@ main {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .summary-item strong {
   display: block;
   margin-top: 4px;
   font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-subtext {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tone-good {
+  color: #146c43;
+}
+
+.tone-warn {
+  color: var(--warn);
+}
+
+.tone-bad {
+  color: var(--bad);
 }
 
 .connection-inline {
@@ -249,6 +306,28 @@ main {
   white-space: nowrap;
 }
 
+.connection-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.connection-port-info {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  white-space: nowrap;
+}
+
+#terminalPortDetail {
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+#terminalPortDetail:empty {
+  display: none;
+}
+
 .metrics-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -264,6 +343,7 @@ main {
   font-size: 22px;
   line-height: 1.15;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric.emphasis strong {
@@ -309,6 +389,11 @@ main {
 .result.fail {
   background: var(--bad-bg);
   color: var(--bad);
+}
+
+.result.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 
 .chart-section {
@@ -413,7 +498,6 @@ main {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
 }
 
 input,
@@ -451,6 +535,29 @@ select {
   padding: 8px 10px;
   overflow-x: auto;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#terminalPreviewText.invalid {
+  border-color: #f3c1bc;
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.terminal-filters {
+  gap: 12px;
+}
+
+.terminal-limit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#terminalLogLimit {
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
 }
 
 #terminalSerialLog {
@@ -465,6 +572,7 @@ select {
   padding: 12px;
   line-height: 1.45;
   white-space: pre-wrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-wrap {
@@ -479,6 +587,7 @@ table {
   min-width: 760px;
   border-collapse: collapse;
   background: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
@@ -493,7 +602,7 @@ th {
   background: #f3f7fa;
   color: var(--muted);
   font-size: 12px;
-  text-transform: uppercase;
+  font-weight: 700;
 }
 
 tbody tr:last-child td {
@@ -505,14 +614,680 @@ tbody tr:last-child td {
   text-align: center;
 }
 
+.warning-banner {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid #e9c97a;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: #7c510d;
+  font-size: 13px;
+}
+
+.panel-card .warning-banner {
+  margin-bottom: 0;
+}
+
+.warning-banner code {
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-weight: 700;
+}
+
+.atgm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.panel-card .section-heading {
+  margin-bottom: 0;
+}
+
+.subcard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.subcard-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.constellation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constellation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.constellation-name {
+  font-weight: 700;
+}
+
+.checkbox-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.inline-field-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.compact-field {
+  flex: 1;
+  min-width: 180px;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.msg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.msg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.msg-item.active {
+  border-color: #9fd2cb;
+  background: #f2fbf9;
+}
+
+.msg-item-toggle {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.msg-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.msg-rate-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.msg-item:not(.active) .msg-rate-wrap {
+  display: none;
+}
+
+.msg-rate-prefix {
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.msg-rate-input {
+  width: 54px;
+  min-height: 28px;
+  padding: 2px 5px;
+  text-align: center;
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-enable-cb {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.msg-item-name {
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.msg-item-desc {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nmea-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nmea-toggle-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  cursor: pointer;
+  user-select: none;
+}
+
+.nmea-toggle-item input {
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.nmea-toggle-item span {
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.nmea-toggle-item em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.nmea-toggle-item em.live {
+  color: #146c43;
+  font-weight: 700;
+}
+
+.navx-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.timing-panel,
+.nav-panel {
+  margin-bottom: 14px;
+}
+
+.nav-panel .summary-item strong,
+.nav-panel .summary-item .summary-subtext,
+.timing-panel .summary-item strong,
+.timing-panel .summary-item .summary-subtext {
+  font-variant-numeric: tabular-nums;
+}
+
+#atgmClkUtcDetail {
+  white-space: pre-line;
+  line-height: 1.4;
+}
+
+.tmode-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tmode-panel,
+.txt-panel,
+.reset-panel {
+  margin-top: 14px;
+}
+
+.reset-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reset-row {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.reset-row-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 168px));
+  justify-content: end;
+  gap: 8px;
+}
+
+.reset-row-grid button {
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reset-row-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+}
+
+.atgm-txt-log {
+  margin: 0;
+  min-height: 76px;
+  max-height: 156px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  color: var(--text);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.timing-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.nav-telemetry-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+@media (min-width: 1101px) {
+  .nav-telemetry-split .timing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.world-map-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#navWorldMap {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #0b1635;
+  overflow: hidden;
+  user-select: none;
+}
+
+.world-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 16px;
+}
+
+.world-map-caption {
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.action-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+  font-size: 12px;
+}
+
+.action-feedback[hidden] {
+  display: none;
+}
+
+.action-feedback .result {
+  font-size: 12px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+
+.action-feedback .summary-subtext {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.divider-line {
+  height: 1px;
+  background: var(--line);
+}
+
+.wrap-row {
+  flex-wrap: wrap;
+}
+
+.danger-button {
+  border-color: #e4a6a0;
+  color: var(--bad);
+}
+
+.danger-button:hover:not(:disabled) {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.segmented-group {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.seg-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.seg-btn.active {
+  background: #ffffff;
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(24, 33, 42, 0.08);
+}
+
+.snr-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snr-bar-track {
+  width: 84px;
+  height: 7px;
+  border-radius: 4px;
+  background: #e5ecf2;
+  overflow: hidden;
+}
+
+.snr-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.snr-bar-fill.weak {
+  background: var(--warn);
+}
+
+.satellites-workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.skyplot-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skyplot-panel .section-heading {
+  margin-bottom: 0;
+}
+
+.skyplot-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 0;
+}
+
+#satSkyPlot {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  user-select: none;
+}
+
+.sky-marker {
+  cursor: pointer;
+}
+
+.sky-marker-label {
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--panel-strong);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.sky-focus-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.skyplot-unpositioned {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.skyplot-unpositioned-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.skyplot-unpositioned-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.unpositioned-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.unpositioned-chip:hover,
+.unpositioned-chip.active {
+  border-color: var(--accent);
+  background: #e6f4f1;
+}
+
+.unpos-glyph {
+  font-weight: 700;
+}
+
+.unpos-cno {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.skyplot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.skyplot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.skyplot-legend-sep {
+  color: #b9c6d4;
+}
+
+.skyplot-inspect {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  min-height: 32px;
+}
+
+.skyplot-inspect.active {
+  color: var(--text);
+}
+
+.sat-table-panel table {
+  min-width: 560px;
+}
+
+#satBody tr[data-sat-key] {
+  cursor: pointer;
+}
+
+#satBody tr[data-sat-key]:hover td {
+  background: #f3f7fa;
+}
+
+#satBody tr.sat-row-active td {
+  background: #e6f4f1;
+}
+
 @media (max-width: 1100px) {
   .status-strip,
-  .metrics-grid {
+  .metrics-grid,
+  .atgm-grid,
+  .timing-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .workspace {
+  .atgm-grid {
     grid-template-columns: 1fr;
+  }
+
+  .tmode-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace,
+  .satellites-workspace,
+  .nav-telemetry-split {
+    grid-template-columns: 1fr;
+  }
+
+  .world-map-card {
+    max-width: 380px;
+  }
+}
+
+@media (max-width: 860px) {
+  .reset-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .reset-row-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -532,8 +1307,21 @@ tbody tr:last-child td {
 
   .status-strip,
   .metrics-grid,
-  .form-grid {
+  .timing-grid,
+  .form-grid,
+  .checkbox-grid-2,
+  .msg-grid,
+  .navx-form-grid,
+  .tmode-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .reset-row-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nmea-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .send-row {

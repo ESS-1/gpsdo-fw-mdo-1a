@@ -12,10 +12,21 @@ const elements = {
   meanToggle: document.getElementById("meanToggle"),
   instantToggle: document.getElementById("instantToggle"),
   nmeaValidCount: document.getElementById("nmeaValidCount"),
+  nmeaValidDetail: document.getElementById("nmeaValidDetail"),
   nmeaInvalidCount: document.getElementById("nmeaInvalidCount"),
+  nmeaInvalidDetail: document.getElementById("nmeaInvalidDetail"),
   validCount: document.getElementById("validCount"),
   invalidCount: document.getElementById("invalidCount"),
+  binaryValidCount: document.getElementById("binaryValidCount"),
+  binaryValidDetail: document.getElementById("binaryValidDetail"),
+  binaryInvalidCount: document.getElementById("binaryInvalidCount"),
+  binaryInvalidDetail: document.getElementById("binaryInvalidDetail"),
+  binaryProtocolValue: document.getElementById("binaryProtocolValue"),
+  binaryProtocolDetail: document.getElementById("binaryProtocolDetail"),
+  detectedModuleValue: document.getElementById("detectedModuleValue"),
+  detectedModuleDetail: document.getElementById("detectedModuleDetail"),
   inputStatus: document.getElementById("inputStatus"),
+  inputPortInfo: document.getElementById("inputPortInfo"),
   deviceStatus: document.getElementById("deviceStatus"),
   gpsStatus: document.getElementById("gpsStatus"),
   uptimeValue: document.getElementById("uptimeValue"),
@@ -24,6 +35,7 @@ const elements = {
   instPpbValue: document.getElementById("instPpbValue"),
   pwmValue: document.getElementById("pwmValue"),
   commErrorsValue: document.getElementById("commErrorsValue"),
+  commErrorsDetail: document.getElementById("commErrorsDetail"),
   gapCount: document.getElementById("gapCount"),
   framesBody: document.getElementById("framesBody"),
   lastFrameAt: document.getElementById("lastFrameAt"),
@@ -31,7 +43,6 @@ const elements = {
 };
 
 const state = {
-  partial: "",
   latest: null,
   points: [],
   recent: [],
@@ -39,6 +50,7 @@ const state = {
   serialReader: null,
   serialWriter: null,
   serialActive: false,
+  baudRate: 115200,
   renderTimer: null,
   stats: makeStats()
 };
@@ -51,28 +63,35 @@ function makeStats() {
     nonNmea: 0,
     valid: 0,
     invalid: 0,
-    checksumBad: 0
+    checksumBad: 0,
+    casicValid: 0,
+    casicInvalid: 0,
+    ubxValid: 0,
+    ubxInvalid: 0,
+    lastCasicClassId: "",
+    lastUbxClassId: "",
+    nmeaModuleHint: null,
+    nmeaHintReason: ""
   };
 }
 
 function resetData() {
-  state.partial = "";
   state.latest = null;
   state.points = [];
   state.recent = [];
   state.stats = makeStats();
+  streamParser.reset();
+  window.CasicProtocol?.sharedTracker?.reset();
+  window.onGpsdoDataReset?.(true);
+  window.satellitesOnDataReset?.();
 }
 
 function checksum(payload) {
-  let value = 0;
-  for (let i = 0; i < payload.length; i += 1) {
-    value ^= payload.charCodeAt(i);
-  }
-  return value & 0xff;
+  return window.GpsdoStream.nmeaChecksum(payload);
 }
 
 function hexByte(value) {
-  return value.toString(16).toUpperCase().padStart(2, "0");
+  return window.GpsdoStream.hexByte(value);
 }
 
 function parseHex(text, length) {
@@ -86,12 +105,10 @@ function parseSignedPpbHundredths(text) {
   if (text.toUpperCase() === UNSET_S32_HEX) {
     return null;
   }
-
   const raw = parseHex(text, 8);
   if (raw === null) {
     return undefined;
   }
-
   const signed = raw >= 0x80000000 ? raw - 0x100000000 : raw;
   return signed / 100;
 }
@@ -101,13 +118,11 @@ function parseNmeaFrame(line) {
   if (start < 0) {
     return { ok: false, reason: "not-nmea" };
   }
-
   const candidate = line.slice(start).trim();
   const match = candidate.match(/^\$([^*\r\n]+)\*([0-9A-Fa-f]{2})/);
   if (match === null) {
     return { ok: false, reason: "format" };
   }
-
   const payload = match[1];
   const expected = match[2].toUpperCase();
   const actual = hexByte(checksum(payload));
@@ -119,7 +134,6 @@ function parseNmeaFrame(line) {
       payload
     };
   }
-
   return {
     ok: true,
     frame: match[0],
@@ -132,7 +146,6 @@ function parsePgdosFrame(payload, frame) {
   if (fields.length !== 8 || fields[0] !== "PGDOS") {
     return { ok: false, reason: "fields" };
   }
-
   const status = fields[1];
   const uptime = parseHex(fields[2], 8);
   const satellites = parseHex(fields[3], 2);
@@ -140,7 +153,6 @@ function parsePgdosFrame(payload, frame) {
   const instantPpb = parseSignedPpbHundredths(fields[5]);
   const pwm = parseHex(fields[6], 4);
   const errorsRaw = fields[7];
-
   if (
     !/^[+WF][+NF]$/.test(status) ||
     uptime === null ||
@@ -153,7 +165,6 @@ function parsePgdosFrame(payload, frame) {
   ) {
     return { ok: false, reason: "fields" };
   }
-
   return {
     ok: true,
     data: {
@@ -173,13 +184,45 @@ function parsePgdosFrame(payload, frame) {
   };
 }
 
+function detectNmeaModuleHint(payload) {
+  if (payload.startsWith("PCAS")) {
+    state.stats.nmeaModuleHint = "ATGM336H";
+    state.stats.nmeaHintReason = "PCAS NMEA frame";
+    return;
+  }
+  if (/^G[PNLBA]TXT,/.test(payload)) {
+    const upper = payload.toUpperCase();
+    if (upper.includes("U-BLOX") || upper.includes("UBLOX") || upper.includes("MOD=")) {
+      state.stats.nmeaModuleHint = "U-BLOX";
+      state.stats.nmeaHintReason = "u-blox TXT banner";
+    } else if (
+      upper.includes("ATGM") ||
+      upper.includes("MA=CASIC") ||
+      upper.includes("IC=AT") ||
+      upper.includes("SW=URANUS") ||
+      upper.includes("ICOFCHINA") ||
+      upper.includes("ANTENNA OK") ||
+      upper.includes("ANTENNA OPEN") ||
+      upper.includes("ANTENNA SHORT")
+    ) {
+      state.stats.nmeaModuleHint = "ATGM336H";
+      state.stats.nmeaHintReason = "CASIC TXT banner";
+    }
+  }
+}
+
 function handleLine(line) {
   const trimmed = line.trim();
   if (trimmed.length === 0) {
     return;
   }
-
   state.stats.lines += 1;
+
+  if (typeof window.terminalReceiveLine === "function") {
+    window.terminalReceiveLine(trimmed);
+  } else {
+    window.terminalReceiveText?.(`${trimmed}\n`);
+  }
 
   const nmea = parseNmeaFrame(trimmed);
   if (!nmea.ok) {
@@ -191,18 +234,25 @@ function handleLine(line) {
         state.stats.checksumBad += 1;
       }
     }
+    scheduleRender();
     return;
   }
 
   state.stats.nmeaValid += 1;
+  detectNmeaModuleHint(nmea.payload);
+  window.CasicProtocol?.sharedTracker?.feedNmeaPayload(nmea.payload);
+  window.onGpsdoNmeaFrame?.(nmea.payload, nmea.frame, true);
+  window.satellitesScheduleRender?.();
 
   if (!nmea.payload.startsWith("PGDOS,")) {
+    scheduleRender();
     return;
   }
 
   const parsed = parsePgdosFrame(nmea.payload, nmea.frame);
   if (!parsed.ok) {
     state.stats.invalid += 1;
+    scheduleRender();
     return;
   }
 
@@ -210,30 +260,60 @@ function handleLine(line) {
   state.latest = parsed.data;
   state.points.push(parsed.data);
   state.recent.unshift(parsed.data);
-
   if (state.points.length > MAX_POINTS) {
     state.points.shift();
   }
   if (state.recent.length > 30) {
     state.recent.pop();
   }
+  scheduleRender();
+}
+
+function handleBinaryFrame(frame) {
+  if (frame.protocol === "CASIC") {
+    if (frame.ok) {
+      state.stats.casicValid += 1;
+      state.stats.lastCasicClassId = `${hexByte(frame.cls)}:${hexByte(frame.id)}`;
+    } else {
+      state.stats.casicInvalid += 1;
+    }
+  } else if (frame.protocol === "UBX") {
+    if (frame.ok) {
+      state.stats.ubxValid += 1;
+      state.stats.lastUbxClassId = `${hexByte(frame.cls)}:${hexByte(frame.id)}`;
+    } else {
+      state.stats.ubxInvalid += 1;
+    }
+  }
+
+  window.terminalReceiveBinary?.(frame);
+  const decoded = frame.protocol === "CASIC" ? window.CasicProtocol?.decodeBinaryFrame(frame) : null;
+  if (decoded) {
+    window.CasicProtocol?.sharedTracker?.feedBinaryDecoded(decoded);
+  }
+  window.onGpsdoBinaryFrame?.(frame, decoded);
+  window.satellitesScheduleRender?.();
+  scheduleRender();
+}
+
+const streamParser = window.GpsdoStream.createStreamParser({
+  onNmeaLine: handleLine,
+  onBinaryFrame: handleBinaryFrame
+});
+
+function feedBytes(bytes, finalChunk) {
+  if (bytes && bytes.length > 0) {
+    streamParser.push(bytes);
+  }
+  if (finalChunk) {
+    streamParser.flush();
+  }
+  scheduleRender();
 }
 
 function feedText(text, finalChunk) {
-  state.partial += text;
-  const lines = state.partial.split(/\r?\n/);
-  state.partial = lines.pop() || "";
-
-  for (const line of lines) {
-    handleLine(line);
-  }
-
-  if (finalChunk && state.partial.trim().length > 0) {
-    handleLine(state.partial);
-    state.partial = "";
-  }
-
-  scheduleRender();
+  const encoded = text ? new TextEncoder().encode(text) : new Uint8Array(0);
+  feedBytes(encoded, finalChunk);
 }
 
 function describeDeviceStatus(value) {
@@ -279,16 +359,166 @@ function setStatusPill(element, status) {
   element.dataset.tone = status.tone;
 }
 
-function setInputStatus(text) {
+const USB_VENDOR_NAMES = {
+  0x0403: "FTDI",
+  0x0483: "STMicroelectronics",
+  0x067b: "Prolific",
+  0x10c4: "Silicon Labs CP210x",
+  0x1a86: "WCH CH34x",
+  0x1d50: "OpenMoko",
+  0x2341: "Arduino",
+  0x2e8a: "Raspberry Pi",
+  0x303a: "Espressif"
+};
+
+const USB_PRODUCT_NAMES = {
+  "0483:5740": "STM32 Virtual COM Port",
+  "10C4:EA60": "Silicon Labs CP210x UART",
+  "1A86:7523": "WCH CH340 Serial",
+  "1A86:55D4": "WCH CH9102 Serial",
+  "0403:6001": "FTDI FT232R UART",
+  "0403:6015": "FTDI FT231X UART"
+};
+
+function describeSerialPort(port) {
+  if (!port || typeof port.getInfo !== "function") {
+    return "";
+  }
+  const info = port.getInfo() || {};
+  if (Number.isFinite(info.usbVendorId)) {
+    const vid = info.usbVendorId.toString(16).toUpperCase().padStart(4, "0");
+    const pid = Number.isFinite(info.usbProductId)
+      ? info.usbProductId.toString(16).toUpperCase().padStart(4, "0")
+      : "----";
+    const key = `${vid}:${pid}`;
+    const label = USB_PRODUCT_NAMES[key] || USB_VENDOR_NAMES[info.usbVendorId];
+    return label ? `${label} · USB ${key}` : `USB ${key}`;
+  }
+  if (info.bluetoothServiceClassId) {
+    return `Bluetooth (${info.bluetoothServiceClassId})`;
+  }
+  return "Serial / COM port";
+}
+
+function setInputStatus(text, portInfoText) {
   elements.inputStatus.textContent = text;
+  if (elements.inputPortInfo) {
+    if (portInfoText) {
+      elements.inputPortInfo.textContent = portInfoText;
+      elements.inputPortInfo.hidden = false;
+    } else if (portInfoText !== undefined) {
+      elements.inputPortInfo.textContent = "";
+      elements.inputPortInfo.hidden = true;
+    }
+  }
+}
+
+function resolveBinarySummary() {
+  const { casicValid, casicInvalid, ubxValid, ubxInvalid, nmeaValid, nmeaModuleHint, nmeaHintReason } = state.stats;
+  const binaryValid = casicValid + ubxValid;
+  const binaryInvalid = casicInvalid + ubxInvalid;
+
+  let protocolLabel = "None";
+  let protocolDetail = "Waiting for binary frames";
+  let protocolTone = "";
+
+  if (casicValid > 0 && ubxValid > 0) {
+    protocolLabel = "CASIC + UBX";
+    protocolDetail = `Last: 0x${state.stats.lastCasicClassId} / 0x${state.stats.lastUbxClassId}`;
+    protocolTone = "tone-warn";
+  } else if (casicValid > 0) {
+    protocolLabel = "CASIC";
+    protocolDetail = `0xBA 0xCE · last ${state.stats.lastCasicClassId}`;
+    protocolTone = "tone-good";
+  } else if (ubxValid > 0) {
+    protocolLabel = "UBX";
+    protocolDetail = `0xB5 0x62 · last ${state.stats.lastUbxClassId}`;
+    protocolTone = "tone-good";
+  } else if (binaryInvalid > 0) {
+    protocolLabel = "Unverified";
+    protocolDetail = "Only invalid binary headers/CRC";
+    protocolTone = "tone-warn";
+  }
+
+  let moduleLabel = "--";
+  let moduleDetail = state.serialActive ? "Listening on port..." : "No stream data";
+  let moduleTone = "";
+
+  if (casicValid > 0 && ubxValid > 0) {
+    moduleLabel = "Mixed";
+    moduleDetail = "Both CASIC & UBX frames seen";
+    moduleTone = "tone-warn";
+  } else if (casicValid > 0) {
+    moduleLabel = "ATGM336H";
+    moduleDetail = "Detected via CASIC binary";
+    moduleTone = "tone-good";
+  } else if (ubxValid > 0) {
+    moduleLabel = "U-BLOX";
+    moduleDetail = "Detected via UBX binary";
+    moduleTone = "tone-good";
+  } else if (nmeaModuleHint !== null) {
+    moduleLabel = nmeaModuleHint;
+    moduleDetail = `Detected via ${nmeaHintReason}`;
+    moduleTone = "tone-good";
+  } else if (nmeaValid > 0) {
+    moduleLabel = "NMEA only";
+    moduleDetail = "No binary or vendor TXT yet";
+  }
+
+  return {
+    binaryValid,
+    binaryInvalid,
+    casicValid,
+    casicInvalid,
+    ubxValid,
+    ubxInvalid,
+    protocolLabel,
+    protocolDetail,
+    protocolTone,
+    moduleLabel,
+    moduleDetail,
+    moduleTone
+  };
+}
+
+function renderBinarySummary() {
+  const info = resolveBinarySummary();
+  elements.binaryValidCount.textContent = String(info.binaryValid);
+  elements.binaryValidDetail.textContent = `CASIC: ${info.casicValid} · UBX: ${info.ubxValid}`;
+
+  elements.binaryInvalidCount.textContent = String(info.binaryInvalid);
+  elements.binaryInvalidCount.className = info.binaryInvalid > 0 ? "tone-bad" : "";
+  elements.binaryInvalidDetail.textContent = `CASIC: ${info.casicInvalid} · UBX: ${info.ubxInvalid}`;
+
+  elements.binaryProtocolValue.textContent = info.protocolLabel;
+  elements.binaryProtocolValue.className = info.protocolTone;
+  elements.binaryProtocolDetail.textContent = info.protocolDetail;
+
+  elements.detectedModuleValue.textContent = info.moduleLabel;
+  elements.detectedModuleValue.className = info.moduleTone;
+  elements.detectedModuleDetail.textContent = info.moduleDetail;
 }
 
 function renderMetrics() {
   const latest = state.latest;
+  const formatBad = Math.max(0, state.stats.nmeaInvalid - state.stats.checksumBad);
+
   elements.nmeaValidCount.textContent = String(state.stats.nmeaValid);
+  if (elements.nmeaValidDetail) {
+    elements.nmeaValidDetail.textContent = `Non-NMEA text: ${state.stats.nonNmea}`;
+  }
+
   elements.nmeaInvalidCount.textContent = String(state.stats.nmeaInvalid);
+  elements.nmeaInvalidCount.className = state.stats.nmeaInvalid > 0 ? "tone-bad" : "";
+  if (elements.nmeaInvalidDetail) {
+    elements.nmeaInvalidDetail.textContent = `CRC: ${state.stats.checksumBad} · Format: ${formatBad}`;
+  }
+
   elements.validCount.textContent = String(state.stats.valid);
   elements.invalidCount.textContent = String(state.stats.invalid);
+  elements.invalidCount.className = state.stats.invalid > 0 ? "tone-bad" : "";
+
+  renderBinarySummary();
 
   if (latest === null) {
     elements.deviceStatus.textContent = "--";
@@ -301,6 +531,11 @@ function renderMetrics() {
     elements.instPpbValue.textContent = "--";
     elements.pwmValue.textContent = "--";
     elements.commErrorsValue.textContent = "--";
+    elements.commErrorsValue.className = "";
+    if (elements.commErrorsDetail) {
+      elements.commErrorsDetail.textContent = "GPS CRC · GPS FIFO · PC FIFO";
+      elements.commErrorsDetail.className = "summary-subtext";
+    }
     elements.lastFrameAt.textContent = "No frame yet";
     return;
   }
@@ -312,17 +547,30 @@ function renderMetrics() {
   elements.meanPpbValue.textContent = formatPpb(latest.meanPpb);
   elements.instPpbValue.textContent = formatPpb(latest.instantPpb);
   elements.pwmValue.textContent = String(latest.pwm);
-  elements.commErrorsValue.textContent = [
-    formatCounter(latest.invalidGpsFrames),
-    formatCounter(latest.gpsFifoOverflows),
-    formatCounter(latest.pcCommFifoOverflows)
-  ].join(" / ");
+
+  const gpsCrcText = formatCounter(latest.invalidGpsFrames);
+  const gpsFifoText = formatCounter(latest.gpsFifoOverflows);
+  const pcFifoText = formatCounter(latest.pcCommFifoOverflows);
+  const hasCommErr =
+    latest.invalidGpsFrames > 0 ||
+    latest.gpsFifoOverflows > 0 ||
+    latest.pcCommFifoOverflows > 0;
+  elements.commErrorsValue.textContent = [gpsCrcText, gpsFifoText, pcFifoText].join(" / ");
+  elements.commErrorsValue.className = hasCommErr ? "tone-bad" : "";
+  if (elements.commErrorsDetail) {
+    elements.commErrorsDetail.textContent =
+      `GPS CRC: ${gpsCrcText} · GPS FIFO: ${gpsFifoText} · PC FIFO: ${pcFifoText}`;
+    elements.commErrorsDetail.className = hasCommErr ? "summary-subtext tone-bad" : "summary-subtext";
+  }
   elements.lastFrameAt.textContent = latest.receivedAt.toLocaleTimeString();
 }
 
-function appendCell(row, text) {
+function appendCell(row, text, className) {
   const cell = document.createElement("td");
   cell.textContent = text;
+  if (className) {
+    cell.className = className;
+  }
   row.appendChild(cell);
 }
 
@@ -342,6 +590,10 @@ function renderTable() {
 
   for (const frame of state.recent) {
     const row = document.createElement("tr");
+    const hasErr =
+      frame.invalidGpsFrames > 0 ||
+      frame.gpsFifoOverflows > 0 ||
+      frame.pcCommFifoOverflows > 0;
     appendCell(row, String(frame.uptime));
     appendCell(row, describeDeviceStatus(frame.deviceStatus).label);
     appendCell(row, describeGpsStatus(frame.gpsStatus).label);
@@ -349,11 +601,15 @@ function renderTable() {
     appendCell(row, formatPpb(frame.meanPpb));
     appendCell(row, formatPpb(frame.instantPpb));
     appendCell(row, String(frame.pwm));
-    appendCell(row, [
-      formatCounter(frame.invalidGpsFrames),
-      formatCounter(frame.gpsFifoOverflows),
-      formatCounter(frame.pcCommFifoOverflows)
-    ].join(" / "));
+    appendCell(
+      row,
+      [
+        formatCounter(frame.invalidGpsFrames),
+        formatCounter(frame.gpsFifoOverflows),
+        formatCounter(frame.pcCommFifoOverflows)
+      ].join(" / "),
+      hasErr ? "tone-bad" : ""
+    );
     elements.framesBody.appendChild(row);
   }
 }
@@ -440,10 +696,12 @@ function drawChart() {
     drawEmptyChart(ctx, width, height, "No chart selected");
     return;
   }
+
   if (state.points.length === 0) {
     drawEmptyChart(ctx, width, height, "Waiting for PGDOS frames");
     return;
   }
+
   if (meanValues.length === 0 && instantValues.length === 0) {
     drawEmptyChart(ctx, width, height, "PPB values are unset");
     return;
@@ -453,14 +711,15 @@ function drawChart() {
   const xMax = Math.max(xMin + 1, state.points[state.points.length - 1].uptime);
   const meanRange = showMean ? paddedRange(meanValues) : null;
   const instantRange = showInstant ? paddedRange(instantValues) : null;
-
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
+
   const xFor = (uptime) => pad.left + ((uptime - xMin) / (xMax - xMin)) * plotW;
   const yForRange = (range) => (value) => pad.top + (1 - (value - range.min) / (range.max - range.min)) * plotH;
 
   ctx.fillStyle = "#f9fbfc";
   ctx.fillRect(0, 0, width, height);
+
   ctx.strokeStyle = "#d8e0e8";
   ctx.lineWidth = 1 * dpr;
   ctx.fillStyle = "#657384";
@@ -520,13 +779,13 @@ function drawSeries(ctx, key, color, xFor, yFor, dpr) {
 
   let previous = null;
   let hasPath = false;
+
   for (const point of state.points) {
     const value = point[key];
     if (value === null) {
       previous = null;
       continue;
     }
-
     const x = xFor(point.uptime);
     const y = yFor(value);
     if (previous === null || point.uptime - previous.uptime > GAP_SECONDS) {
@@ -557,7 +816,6 @@ function scheduleRender() {
   if (state.renderTimer !== null) {
     return;
   }
-
   state.renderTimer = window.setTimeout(() => {
     state.renderTimer = null;
     render();
@@ -566,47 +824,63 @@ function scheduleRender() {
 
 async function connectSerial() {
   if (!("serial" in navigator)) {
-    setInputStatus("Web Serial unavailable");
-    window.terminalSetConnectionStatus?.(false, "Web Serial unavailable");
+    setInputStatus("Web Serial unavailable", "");
+    window.terminalSetConnectionStatus?.(false, "Web Serial unavailable", "");
+    window.onGpsdoConnectionChange?.(false, "Web Serial unavailable");
     return;
   }
 
   try {
-    const baudRate = Number(elements.baudInput.value) || 115200;
+    const parsedBaud = Math.round(Number(elements.baudInput.value));
+    const baudRate = Number.isFinite(parsedBaud) && parsedBaud >= 300 && parsedBaud <= 4000000 ? parsedBaud : 115200;
+    elements.baudInput.value = String(baudRate);
+    state.baudRate = baudRate;
     state.serialPort = await navigator.serial.requestPort();
     await state.serialPort.open({ baudRate });
     state.serialReader = state.serialPort.readable.getReader();
     state.serialWriter = state.serialPort.writable.getWriter();
     state.serialActive = true;
+    const portInfoText = describeSerialPort(state.serialPort);
+    const connLabel = `Connected @ ${baudRate}`;
+    const fullConnLabel = portInfoText ? `${connLabel} · ${portInfoText}` : connLabel;
+    streamParser.reset();
     elements.connectBtn.disabled = true;
     elements.disconnectBtn.disabled = false;
-    setInputStatus(`Connected @ ${baudRate}`);
-    window.terminalSetConnectionStatus?.(true, `Connected @ ${baudRate}`);
+    setInputStatus(connLabel, portInfoText);
+    window.terminalSetConnectionStatus?.(true, connLabel, portInfoText);
+    window.onGpsdoConnectionChange?.(true, fullConnLabel);
+    window.satellitesOnConnectionChange?.(true);
+    render();
     readSerialLoop();
   } catch (error) {
-    setInputStatus(error.name === "NotFoundError" ? "Serial not selected" : "Serial error");
-    window.terminalSetConnectionStatus?.(false, "Not connected");
+    if (state.serialPort || state.serialReader || state.serialWriter || state.serialActive) {
+      await closeSerial();
+    }
+    setInputStatus(error.name === "NotFoundError" ? "Serial not selected" : "Serial error", "");
+    window.terminalSetConnectionStatus?.(false, "Disconnected", "");
+    window.onGpsdoConnectionChange?.(false, "Disconnected");
+    window.satellitesOnConnectionChange?.(false);
   }
 }
 
 async function readSerialLoop() {
-  const decoder = new TextDecoder();
-
   try {
     while (state.serialActive && state.serialReader !== null) {
       const result = await state.serialReader.read();
       if (result.done) {
+        streamParser.flush();
         break;
       }
-
-      const text = decoder.decode(result.value, { stream: true });
-      window.terminalReceiveText?.(text);
-      feedText(text, false);
+      if (result.value && result.value.length > 0) {
+        feedBytes(result.value, false);
+      }
     }
   } catch (error) {
     if (state.serialActive) {
-      setInputStatus("Serial read error");
-      window.terminalSetConnectionStatus?.(false, "Read error");
+      setInputStatus("Serial read error", "");
+      window.terminalSetConnectionStatus?.(false, "Read error", "");
+      window.onGpsdoConnectionChange?.(false, "Read error");
+      window.satellitesOnConnectionChange?.(false);
     }
   } finally {
     await closeSerial();
@@ -615,7 +889,6 @@ async function readSerialLoop() {
 
 async function closeSerial() {
   state.serialActive = false;
-
   if (state.serialReader !== null) {
     try {
       await state.serialReader.cancel();
@@ -629,7 +902,6 @@ async function closeSerial() {
     }
     state.serialReader = null;
   }
-
   if (state.serialWriter !== null) {
     try {
       state.serialWriter.releaseLock();
@@ -638,7 +910,6 @@ async function closeSerial() {
     }
     state.serialWriter = null;
   }
-
   if (state.serialPort !== null) {
     try {
       await state.serialPort.close();
@@ -651,9 +922,15 @@ async function closeSerial() {
   elements.connectBtn.disabled = false;
   elements.disconnectBtn.disabled = true;
   if (elements.inputStatus.textContent.startsWith("Connected")) {
-    setInputStatus("Serial disconnected");
+    setInputStatus("Disconnected", "");
+  } else if (elements.inputPortInfo) {
+    elements.inputPortInfo.textContent = "";
+    elements.inputPortInfo.hidden = true;
   }
-  window.terminalSetConnectionStatus?.(false, "Disconnected");
+  window.terminalSetConnectionStatus?.(false, "Disconnected", "");
+  window.onGpsdoConnectionChange?.(false, "Disconnected");
+  window.satellitesOnConnectionChange?.(false);
+  render();
 }
 
 window.gpsdoSerialIsConnected = function gpsdoSerialIsConnected() {
@@ -664,22 +941,48 @@ window.gpsdoSerialWrite = async function gpsdoSerialWrite(text) {
   if (!window.gpsdoSerialIsConnected()) {
     throw new Error("Serial port is not connected");
   }
-
   const encoder = new TextEncoder();
   await state.serialWriter.write(encoder.encode(text));
 };
 
+window.gpsdoSerialWriteBytes = async function gpsdoSerialWriteBytes(bytes) {
+  if (!window.gpsdoSerialIsConnected()) {
+    throw new Error("Serial port is not connected");
+  }
+  const payload = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  await state.serialWriter.write(payload);
+};
+
+window.gpsdoFeedTestBytes = function gpsdoFeedTestBytes(bytes, finalChunk) {
+  feedBytes(bytes, Boolean(finalChunk));
+};
+
+window.gpsdoFeedTestText = function gpsdoFeedTestText(text, finalChunk) {
+  feedText(text, Boolean(finalChunk));
+};
+
+window.gpsdoGetStats = function gpsdoGetStats() {
+  return { ...state.stats, binarySummary: resolveBinarySummary() };
+};
+
 elements.connectBtn.addEventListener("click", connectSerial);
 elements.disconnectBtn.addEventListener("click", closeSerial);
+
 elements.clearBtn.addEventListener("click", () => {
   resetData();
-  setInputStatus(state.serialActive ? "Connected" : "Idle");
+  if (state.serialActive) {
+    setInputStatus(`Connected @ ${state.baudRate}`);
+  } else {
+    setInputStatus("Disconnected", "");
+  }
   render();
 });
+
 elements.clearChartBtn.addEventListener("click", () => {
   state.points = [];
   drawChart();
 });
+
 elements.meanToggle.addEventListener("change", drawChart);
 elements.instantToggle.addEventListener("change", drawChart);
 window.addEventListener("resize", drawChart);
@@ -688,6 +991,7 @@ document.addEventListener("visibilitychange", () => {
     render();
   }
 });
+
 document.querySelectorAll(".tab-button").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".tab-button").forEach((item) => {
@@ -701,6 +1005,8 @@ document.querySelectorAll(".tab-button").forEach((button) => {
     } else if (button.dataset.tabTarget === "terminalTab") {
       window.terminalFlushLog?.();
     }
+    window.onGpsdoTabChange?.(button.dataset.tabTarget);
+    window.satellitesOnTabChange?.(button.dataset.tabTarget);
   });
 });
 

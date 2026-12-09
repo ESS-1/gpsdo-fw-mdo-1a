@@ -4,20 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GPSDO Monitor</title>
+  <meta name="description" content="Web Serial telemetry monitor, binary protocol analyzer (CASIC/UBX), terminal, and ATGM336H GNSS module configurator for GPSDO.">
+  <meta property="og:title" content="GPSDO Monitor">
+  <meta property="og:description" content="Web Serial telemetry monitor, binary protocol analyzer (CASIC/UBX), terminal, and ATGM336H GNSS module configurator for GPSDO.">
+  <meta property="og:type" content="website">
   <link rel="stylesheet" href="styles.css">
+  <script src="protocol-stream.js" defer></script>
+  <script src="casic.js" defer></script>
   <script src="app.js" defer></script>
   <script src="terminal.js" defer></script>
+  <script src="satellites.js" defer></script>
+  <script src="atgm336h.js" defer></script>
 </head>
 <body>
   <header class="app-header">
     <div>
-      <h1>GPSDO Monitor <span class="app-version">v0.1.21</span></h1>
-      <div class="subtitle">GPSDO status telemetry</div>
+      <h1>GPSDO Monitor <span class="app-version">v0.2.0</span></h1>
+      <div class="subtitle">GPSDO status telemetry &amp; GNSS binary monitor</div>
     </div>
     <div class="toolbar">
       <div class="connection-inline">
         <span class="summary-label">Connection</span>
-        <strong id="inputStatus">Idle</strong>
+        <div class="connection-meta">
+          <strong id="inputStatus">Disconnected</strong>
+          <span id="inputPortInfo" class="connection-port-info" hidden></span>
+        </div>
       </div>
       <label class="field-label" for="baudInput">Baud</label>
       <input id="baudInput" class="baud-input" type="number" min="1200" step="1200" value="115200">
@@ -30,89 +41,119 @@
     <nav class="tabs" aria-label="Application views">
       <button class="tab-button active" type="button" data-tab-target="monitorTab">Monitor</button>
       <button class="tab-button" type="button" data-tab-target="terminalTab">Terminal</button>
+      <button class="tab-button" type="button" data-tab-target="atgmTab">ATGM336H</button>
+      <button class="tab-button" type="button" data-tab-target="navigationTab">Navigation</button>
     </nav>
 
     <section id="monitorTab" class="tab-panel active">
       <section class="connection-panel">
         <div>
           <h2>GPSDO PGDOS Monitor</h2>
-          <div class="subtitle">PC Communication Port telemetry</div>
+          <div class="subtitle">PC Communication Port telemetry (NMEA + CASIC/UBX)</div>
         </div>
       </section>
 
-    <section class="status-strip" aria-label="Parser summary">
-      <div class="summary-item">
-        <span class="summary-label">NMEA valid</span>
-        <strong id="nmeaValidCount">0</strong>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">NMEA checksum bad</span>
-        <strong id="nmeaInvalidCount">0</strong>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">PGDOS valid</span>
-        <strong id="validCount">0</strong>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">PGDOS invalid</span>
-        <strong id="invalidCount">0</strong>
-      </div>
-    </section>
-
-    <section class="metrics-grid" aria-label="Latest PGDOS data">
-      <article class="metric">
-        <span class="metric-label">Device status</span>
-        <strong id="deviceStatus" class="status-pill">--</strong>
-      </article>
-      <article class="metric">
-        <span class="metric-label">GPS status</span>
-        <strong id="gpsStatus" class="status-pill">--</strong>
-      </article>
-      <article class="metric">
-        <span class="metric-label">Uptime</span>
-        <strong id="uptimeValue">--</strong>
-      </article>
-      <article class="metric">
-        <span class="metric-label">Satellites</span>
-        <strong id="satValue">--</strong>
-      </article>
-      <article class="metric emphasis">
-        <span class="metric-label">Mean frequency error</span>
-        <strong id="meanPpbValue">--</strong>
-      </article>
-      <article class="metric emphasis">
-        <span class="metric-label">Instant frequency error</span>
-        <strong id="instPpbValue">--</strong>
-      </article>
-      <article class="metric">
-        <span class="metric-label">OCXO control voltage</span>
-        <strong id="pwmValue">--</strong>
-      </article>
-      <article class="metric">
-        <span class="metric-label">Communication errors</span>
-        <strong id="commErrorsValue">--</strong>
-      </article>
-    </section>
-
-    <section class="chart-section" aria-label="Frequency error chart">
-      <div class="section-heading">
-        <h2>PPB history</h2>
-        <div class="legend">
-          <label class="chart-toggle">
-            <input id="meanToggle" type="checkbox" checked>
-            <span><i class="line mean"></i>Mean, left scale</span>
-          </label>
-          <label class="chart-toggle">
-            <input id="instantToggle" type="checkbox" checked>
-            <span><i class="line inst"></i>Instant, right scale</span>
-          </label>
-          <span>Gap break: &gt; 2 s</span>
-          <span id="gapCount">Pauses: 0</span>
-          <button id="clearChartBtn" class="small-button" type="button">Clear graph</button>
+      <section class="status-strip" aria-label="NMEA and PGDOS parser summary">
+        <div class="summary-item">
+          <span class="summary-label">NMEA valid</span>
+          <strong id="nmeaValidCount">0</strong>
+          <span id="nmeaValidDetail" class="summary-subtext">Non-NMEA text: 0</span>
         </div>
-      </div>
-      <canvas id="ppbChart" height="280"></canvas>
-    </section>
+        <div class="summary-item">
+          <span class="summary-label">NMEA invalid</span>
+          <strong id="nmeaInvalidCount">0</strong>
+          <span id="nmeaInvalidDetail" class="summary-subtext">CRC: 0 · Format: 0</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">PGDOS valid</span>
+          <strong id="validCount">0</strong>
+          <span id="pgdosValidDetail" class="summary-subtext">Telemetry frames OK</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">PGDOS invalid</span>
+          <strong id="invalidCount">0</strong>
+          <span id="pgdosInvalidDetail" class="summary-subtext">Format / range errors</span>
+        </div>
+      </section>
+
+      <section class="status-strip" aria-label="Binary protocol and module summary">
+        <div class="summary-item">
+          <span class="summary-label">Binary valid</span>
+          <strong id="binaryValidCount">0</strong>
+          <span id="binaryValidDetail" class="summary-subtext">CASIC: 0 · UBX: 0</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Binary invalid</span>
+          <strong id="binaryInvalidCount">0</strong>
+          <span id="binaryInvalidDetail" class="summary-subtext">CASIC: 0 · UBX: 0</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Binary protocol</span>
+          <strong id="binaryProtocolValue">None</strong>
+          <span id="binaryProtocolDetail" class="summary-subtext">Waiting for binary frames</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Detected module</span>
+          <strong id="detectedModuleValue">--</strong>
+          <span id="detectedModuleDetail" class="summary-subtext">No stream data</span>
+        </div>
+      </section>
+
+      <section class="metrics-grid" aria-label="Latest PGDOS data">
+        <article class="metric">
+          <span class="metric-label">Device status</span>
+          <strong id="deviceStatus" class="status-pill">--</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">GPS status</span>
+          <strong id="gpsStatus" class="status-pill">--</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Uptime</span>
+          <strong id="uptimeValue">--</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Satellites</span>
+          <strong id="satValue">--</strong>
+        </article>
+        <article class="metric emphasis">
+          <span class="metric-label">Mean frequency error</span>
+          <strong id="meanPpbValue">--</strong>
+        </article>
+        <article class="metric emphasis">
+          <span class="metric-label">Instant frequency error</span>
+          <strong id="instPpbValue">--</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">OCXO control voltage</span>
+          <strong id="pwmValue">--</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Communication errors</span>
+          <strong id="commErrorsValue">--</strong>
+          <span id="commErrorsDetail" class="summary-subtext">GPS CRC · GPS FIFO · PC FIFO</span>
+        </article>
+      </section>
+
+      <section class="chart-section" aria-label="Frequency error chart">
+        <div class="section-heading">
+          <h2>PPB history</h2>
+          <div class="legend">
+            <label class="chart-toggle">
+              <input id="meanToggle" type="checkbox" checked>
+              <span><i class="line mean"></i>Mean, left scale</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="instantToggle" type="checkbox" checked>
+              <span><i class="line inst"></i>Instant, right scale</span>
+            </label>
+            <span>Gap break: &gt; 2 s</span>
+            <span id="gapCount">Pauses: 0</span>
+            <button id="clearChartBtn" class="small-button" type="button">Clear graph</button>
+          </div>
+        </div>
+        <canvas id="ppbChart" height="280"></canvas>
+      </section>
 
       <section class="frames-panel monitor-frames">
         <div class="section-heading">
@@ -133,7 +174,7 @@
                 <th>Mean ppb</th>
                 <th>Inst ppb</th>
                 <th>OCXO</th>
-                <th>Errors</th>
+                <th title="GPS CRC errors / GPS FIFO overflows / PC FIFO overflows">Errors (CRC / RxF / TxF)</th>
               </tr>
             </thead>
             <tbody id="framesBody">
@@ -153,62 +194,713 @@
           <div class="subtitle">Send a command and watch the receiver stream</div>
         </div>
       </section>
-
       <section class="status-strip">
         <div class="summary-item">
           <span class="summary-label">Port</span>
-          <strong id="terminalPortStatus">Idle</strong>
+          <strong id="terminalPortStatus">Disconnected</strong>
+          <span id="terminalPortDetail" class="summary-subtext"></span>
         </div>
         <div class="summary-item">
           <span class="summary-label">Last TX</span>
           <strong id="terminalTxStatus" class="result neutral">None</strong>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Received lines</span>
+          <span class="summary-label">Received frames</span>
           <strong id="terminalLineCount">0</strong>
+          <span id="terminalBinaryCount" class="summary-subtext">Binary: 0</span>
         </div>
         <div class="summary-item">
           <span class="summary-label">Command mode</span>
           <strong id="terminalModeStatus">Payload</strong>
         </div>
       </section>
-
       <section class="command-panel">
         <div class="section-heading">
           <h2>Command</h2>
           <div class="button-row">
             <button id="terminalLoadHotStartBtn" type="button">Load hot start</button>
+            <button id="terminalLoadPollPrtBtn" type="button">Load CFG-PRT poll</button>
             <button id="terminalClearLogBtn" type="button">Clear log</button>
           </div>
         </div>
-
         <div class="form-grid">
           <label class="field">
             <span>Command mode</span>
             <select id="terminalCommandMode">
               <option value="payload" selected>NMEA payload, auto checksum</option>
+              <option value="casic">CASIC binary (hex: cls id [payload])</option>
               <option value="raw">Raw command line</option>
             </select>
           </label>
-
           <label class="field wide">
             <span id="terminalCommandLabel">NMEA payload</span>
             <input id="terminalCommandInput" type="text" spellcheck="false" placeholder="Example: PCAS10,0">
           </label>
         </div>
-
         <div class="send-row">
           <button id="terminalSendBtn" class="primary" type="button" disabled>Send command</button>
           <code id="terminalPreviewText">$...*CS\r\n</code>
         </div>
       </section>
-
       <section class="log-panel terminal-log-panel">
         <div class="section-heading">
           <h2>Serial log</h2>
-          <span class="muted">RX and TX are shown with timestamps</span>
+          <div class="legend terminal-filters">
+            <label class="chart-toggle">
+              <input id="terminalFilterNmea" type="checkbox" checked>
+              <span>NMEA</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="terminalFilterPgdos" type="checkbox" checked>
+              <span>PGDOS</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="terminalFilterBinary" type="checkbox" checked>
+              <span>Binary</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="terminalFilterTx" type="checkbox" checked>
+              <span>TX</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="terminalShowHex" type="checkbox" checked>
+              <span>Hex dump</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="terminalAutoScroll" type="checkbox" checked>
+              <span>Auto-scroll</span>
+            </label>
+            <label class="terminal-limit-control">
+              <span>Lines</span>
+              <select id="terminalLogLimit" aria-label="Max terminal log entries">
+                <option value="500">500</option>
+                <option value="1200" selected>1200</option>
+                <option value="3000">3000</option>
+                <option value="10000">10000</option>
+                <option value="25000">25000</option>
+              </select>
+            </label>
+          </div>
         </div>
         <pre id="terminalSerialLog"></pre>
+      </section>
+    </section>
+
+    <section id="atgmTab" class="tab-panel">
+      <section class="connection-panel atgm-header-panel">
+        <div class="atgm-header-main">
+          <div>
+            <h2>ATGM336H / AT6558 Control</h2>
+            <div class="subtitle">CASIC binary (CFG-*) &amp; PCAS NMEA configuration over GPSDO bridge</div>
+          </div>
+          <div class="button-row wrap-row">
+            <button id="atgmReadBtn" type="button" disabled>Read settings</button>
+            <button id="atgmSaveFlashBtn" class="primary" type="button" disabled>Save to Flash ($PCAS00)</button>
+            <button id="atgmLoadFlashBtn" type="button" disabled>Load Flash (06:05)</button>
+            <button id="atgmClearFlashBtn" class="danger-button" type="button" disabled>Clear Flash (06:05)</button>
+          </div>
+        </div>
+        <div class="action-feedback header-feedback" data-card-status="header" hidden>
+          <strong class="result neutral"></strong>
+          <span class="summary-subtext"></span>
+        </div>
+      </section>
+
+      <section class="status-strip" aria-label="ATGM336H status summary">
+        <div class="summary-item">
+          <span class="summary-label">Module / Firmware</span>
+          <strong id="atgmVersionValue">--</strong>
+          <span id="atgmFixSummary" class="summary-subtext">Fix: waiting</span>
+          <span id="atgmModuleMeta" class="summary-subtext">Ant: -- · Up: --</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Port Protocol (CFG-PRT)</span>
+          <strong id="atgmProtoSummary">Unknown</strong>
+          <span id="atgmPortBaud" class="summary-subtext">Baud: --</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Constellations</span>
+          <strong id="atgmConstellationSummary">--</strong>
+          <span id="atgmConstellationDetail" class="summary-subtext">Waiting for stream or poll</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Last Command</span>
+          <strong id="atgmCmdStatus" class="result neutral">Idle</strong>
+          <span id="atgmCmdDetail" class="summary-subtext">Connect port to configure</span>
+        </div>
+      </section>
+
+      <div id="atgmBaudWarning" class="warning-banner" hidden></div>
+
+      <section class="panel-card timing-panel" aria-label="TCXO clock and 1PPS timing diagnostics">
+        <div class="section-heading">
+          <div>
+            <h2>TCXO Clock &amp; 1PPS Diagnostics</h2>
+            <span class="muted">Passive stream monitor · CASIC NAV-CLOCK (01:11), TIM-TP (02:00), NAV-TIMEUTC (01:10) &amp; NAV-STATUS (01:00)</span>
+          </div>
+          <strong id="atgmTimingStreamState" class="result neutral">Idle</strong>
+        </div>
+        <div id="atgmTimingWarning" class="warning-banner" hidden></div>
+        <div class="timing-grid">
+          <div class="summary-item">
+            <span class="summary-label">TCXO Frequency Drift</span>
+            <strong id="atgmClkDriftValue">--</strong>
+            <span id="atgmClkDriftDetail" class="summary-subtext">NAV-CLOCK (01:11)</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Clock / Freq Accuracy (1σ)</span>
+            <strong id="atgmClkAccValue">--</strong>
+            <span id="atgmClkAccDetail" class="summary-subtext">Time &amp; frequency uncertainty</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">1PPS Quantization Error</span>
+            <strong id="atgmTpQerrValue">--</strong>
+            <span id="atgmTpQerrDetail" class="summary-subtext">TIM-TP (02:00) next pulse offset</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">1PPS Time Scale &amp; Epoch</span>
+            <strong id="atgmTpEpochValue">--</strong>
+            <span id="atgmTpEpochDetail" class="summary-subtext">Week / TOW reference</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">GNSS / UTC Sync</span>
+            <strong id="atgmClkUtcValue">--</strong>
+            <span id="atgmClkUtcDetail" class="summary-subtext">Leap seconds &amp; ΔtUTC</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Receiver UTC Time (01:10)</span>
+            <strong id="atgmTimeUtcValue">--</strong>
+            <span id="atgmTimeUtcDetail" class="summary-subtext">NAV-TIMEUTC (01:10)</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Uptime &amp; Nav Status</span>
+            <strong id="atgmUptimeValue">--</strong>
+            <span id="atgmUptimeDetail" class="summary-subtext">NAV-STATUS (01:00) / runTime</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Binary Stream Status</span>
+            <strong id="atgmTimingMsgValue">--</strong>
+            <span id="atgmTimingMsgDetail" class="summary-subtext">01:11: idle · 02:00: idle</span>
+          </div>
+        </div>
+      </section>
+
+      <div id="atgmNmeaWarning" class="warning-banner" hidden>
+        <strong>GPSDO Lock Notice:</strong> Disabling NMEA Output or turning off <code>GGA</code> / <code>RMC</code> prevents the GPSDO MCU from reading UTC time, coordinates, and lock status.
+      </div>
+
+      <section class="atgm-grid">
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>GNSS Constellations</h2>
+            <span class="muted">Active state &amp; $PCAS04 / CFG-NAVX</span>
+          </div>
+          <div class="constellation-list">
+            <div class="constellation-row">
+              <label class="chart-toggle">
+                <input id="atgmSysGps" type="checkbox" checked>
+                <span class="constellation-name">GPS</span>
+              </label>
+              <span id="atgmSysGpsState" class="summary-subtext">Cfg: -- · Stream: Idle</span>
+            </div>
+            <div class="constellation-row">
+              <label class="chart-toggle">
+                <input id="atgmSysBds" type="checkbox" checked>
+                <span class="constellation-name">BeiDou (BDS)</span>
+              </label>
+              <span id="atgmSysBdsState" class="summary-subtext">Cfg: -- · Stream: Idle</span>
+            </div>
+            <div class="constellation-row">
+              <label class="chart-toggle">
+                <input id="atgmSysGlonass" type="checkbox">
+                <span class="constellation-name">GLONASS</span>
+              </label>
+              <span id="atgmSysGlonassState" class="summary-subtext">Cfg: -- · Stream: Idle</span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button id="atgmApplySystemsPcasBtn" class="primary" type="button" disabled>Apply ($PCAS04)</button>
+            <button id="atgmApplySystemsCfgBtn" type="button" disabled>Apply (CFG-NAVX)</button>
+          </div>
+          <div class="action-feedback" data-card-status="systems" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>Binary &amp; NMEA Port (CFG-PRT)</h2>
+            <span id="atgmPortPrtMeta" class="muted">Port 0 protocol mask</span>
+          </div>
+          <div class="checkbox-grid-2">
+            <label class="chart-toggle">
+              <input id="atgmBinOut" type="checkbox">
+              <span>Binary Output (CASIC)</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="atgmBinIn" type="checkbox" checked>
+              <span>Binary Input (CFG)</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="atgmTextOut" type="checkbox" checked>
+              <span>NMEA Output</span>
+            </label>
+            <label class="chart-toggle">
+              <input id="atgmTextIn" type="checkbox" checked>
+              <span>NMEA Input ($PCAS)</span>
+            </label>
+          </div>
+          <div class="inline-field-row">
+            <label class="field compact-field">
+              <span>UART Baud (GPS ↔ MCU)</span>
+              <select id="atgmPortBaudSelect">
+                <option value="9600" selected>9600 (GPSDO default)</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="57600">57600</option>
+                <option value="115200">115200</option>
+              </select>
+            </label>
+          </div>
+          <span id="atgmPortBaudHint" class="summary-subtext tone-warn" hidden></span>
+          <div class="card-actions">
+            <button id="atgmApplyPrtBtn" class="primary" type="button" disabled>Apply CFG-PRT</button>
+            <button id="atgmPresetDualProtoBtn" type="button" disabled>NMEA + Binary</button>
+            <button id="atgmPresetNmeaOnlyBtn" type="button" disabled>NMEA only</button>
+          </div>
+          <div class="action-feedback" data-card-status="prt" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>Binary Messages (CFG-MSG)</h2>
+            <span class="muted">Check to enable · divider 1 = 1x, N = every Nth</span>
+          </div>
+          <div id="atgmMsgGrid" class="msg-grid"></div>
+          <div class="card-actions">
+            <button id="atgmApplyMsgBtn" class="primary" type="button" disabled>Apply CFG-MSG</button>
+            <button id="atgmEnableSvInfoBtn" type="button" disabled>Enable SVINFO + PV</button>
+          </div>
+          <div class="action-feedback" data-card-status="msg" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>Fix / Output Rate</h2>
+            <span class="muted">$PCAS02 / CFG-RATE</span>
+          </div>
+          <label class="field">
+            <span>Navigation update rate</span>
+            <select id="atgmRateSelect">
+              <option value="1000" selected>1 Hz (1000 ms)</option>
+              <option value="500">2 Hz (500 ms)</option>
+              <option value="200">5 Hz (200 ms)</option>
+              <option value="100">10 Hz (100 ms)</option>
+            </select>
+          </label>
+          <div class="button-row wrap-row">
+            <button id="atgmApplyRatePcasBtn" class="primary" type="button" disabled>Set Rate ($PCAS02)</button>
+            <button id="atgmApplyRateCfgBtn" type="button" disabled>Set Rate (CFG-RATE)</button>
+          </div>
+          <div class="action-feedback" data-card-status="rate" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+          <div class="divider-line"></div>
+          <div class="subcard-heading">
+            <h3>NMEA Output Filter</h3>
+            <span class="muted">$PCAS03</span>
+          </div>
+          <div class="nmea-filter-grid">
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="GGA" checked><span>GGA</span><em data-nmea-live="GGA">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="GLL" checked><span>GLL</span><em data-nmea-live="GLL">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="GSA" checked><span>GSA</span><em data-nmea-live="GSA">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="GSV" checked><span>GSV</span><em data-nmea-live="GSV">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="RMC" checked><span>RMC</span><em data-nmea-live="RMC">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="VTG" checked><span>VTG</span><em data-nmea-live="VTG">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="ZDA"><span>ZDA</span><em data-nmea-live="ZDA">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="TXT" checked><span>TXT</span><em data-nmea-live="TXT">idle</em></label>
+            <label class="nmea-toggle-item"><input type="checkbox" data-nmea-msg="GST"><span>GST</span><em data-nmea-live="GST">idle</em></label>
+          </div>
+          <div class="card-actions">
+            <button id="atgmApplyPcas03Btn" class="primary" type="button" disabled>Apply NMEA ($PCAS03)</button>
+            <button id="atgmPresetGpsdoNmeaBtn" type="button" disabled>GPSDO Minimal</button>
+          </div>
+          <div class="action-feedback" data-card-status="nmea" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>Navigation Engine (CFG-NAVX)</h2>
+            <span class="muted">Stationary GPSDO tuning</span>
+          </div>
+          <div class="navx-form-grid">
+            <label class="field">
+              <span>Dynamic model</span>
+              <select id="atgmDynModel">
+                <option value="0">0 · Portable</option>
+                <option value="1" selected>1 · Stationary</option>
+                <option value="2">2 · Pedestrian</option>
+                <option value="3">3 · Automotive</option>
+                <option value="4">4 · Sea</option>
+                <option value="5">5 · Airborne (&lt;1g)</option>
+                <option value="6">6 · Airborne (&lt;2g)</option>
+                <option value="7">7 · Airborne (&lt;4g)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Fix mode</span>
+              <select id="atgmFixMode">
+                <option value="0">0 · Default / Auto</option>
+                <option value="1">1 · 2D only</option>
+                <option value="2">2 · 3D only</option>
+                <option value="3" selected>3 · Auto 2D/3D</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Min SVs</span>
+              <input id="atgmMinSvs" type="number" min="1" max="32" value="4">
+            </label>
+            <label class="field">
+              <span>Max SVs</span>
+              <input id="atgmMaxSvs" type="number" min="1" max="32" value="32">
+            </label>
+            <label class="field">
+              <span>Min C/N0 (dB-Hz)</span>
+              <input id="atgmMinCno" type="number" min="0" max="60" value="10">
+            </label>
+            <label class="field">
+              <span>Elevation mask (°)</span>
+              <input id="atgmMinElev" type="number" min="-10" max="60" value="5">
+            </label>
+            <label class="field">
+              <span>Initial 3D fix</span>
+              <select id="atgmIniFix3d">
+                <option value="0" selected>0 · Allow 2D/3D</option>
+                <option value="1">1 · Require 3D</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>DR limit (s)</span>
+              <input id="atgmDrLimit" type="number" min="0" max="255" value="0">
+            </label>
+          </div>
+          <div class="card-actions">
+            <button id="atgmApplyNavxBtn" class="primary" type="button" disabled>Apply CFG-NAVX</button>
+          </div>
+          <div class="action-feedback" data-card-status="navx" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="section-heading">
+            <h2>1PPS Time Pulse</h2>
+            <span class="muted">CFG-TP</span>
+          </div>
+          <div class="navx-form-grid">
+            <label class="field">
+              <span>PPS Interval (µs)</span>
+              <input id="atgmTpInterval" type="number" min="1000" step="1000" value="1000000">
+            </label>
+            <label class="field">
+              <span>Pulse Width (µs)</span>
+              <input id="atgmTpWidth" type="number" min="1" step="1000" value="100000">
+            </label>
+            <label class="field">
+              <span>TP Enable</span>
+              <select id="atgmTpEnable">
+                <option value="0">0 · Off</option>
+                <option value="1" selected>1 · On</option>
+                <option value="2">2 · Auto maintain</option>
+                <option value="3">3 · Fix only</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Polarity</span>
+              <select id="atgmTpPolar">
+                <option value="0" selected>0 · Rising edge</option>
+                <option value="1">1 · Falling edge</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Time Reference</span>
+              <select id="atgmTpTimeRef">
+                <option value="0" selected>0 · UTC</option>
+                <option value="1">1 · Satellite time</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Time Source</span>
+              <select id="atgmTpTimeSource">
+                <option value="0" selected>0 · GPS</option>
+                <option value="1">1 · BDS</option>
+                <option value="2">2 · GLONASS</option>
+              </select>
+            </label>
+            <label class="field wide">
+              <span>User Delay (ns)</span>
+              <input id="atgmTpUserDelayNs" type="number" step="1" value="0">
+            </label>
+          </div>
+          <div class="card-actions">
+            <button id="atgmApplyTpBtn" class="primary" type="button" disabled>Apply CFG-TP</button>
+          </div>
+          <div class="action-feedback" data-card-status="tp" hidden>
+            <strong class="result neutral"></strong>
+            <span class="summary-subtext"></span>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel-card tmode-panel" aria-label="Timing Mode and Survey-in">
+        <div class="section-heading">
+          <div>
+            <h2>Timing Mode / Survey-in (CFG-TMODE)</h2>
+            <span class="muted">Stationary base coordinates &amp; self-survey parameters (06:06)</span>
+          </div>
+          <span id="atgmTmodeMeta" class="muted">CFG-TMODE (06:06)</span>
+        </div>
+        <div class="tmode-form-grid">
+          <label class="field">
+            <span>Time mode</span>
+            <select id="atgmTmodeMode">
+              <option value="0" selected>0 · Disabled / Auto</option>
+              <option value="1">1 · Survey-in</option>
+              <option value="2">2 · Fixed ECEF</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Survey-in min dur (s)</span>
+            <input id="atgmTmodeSvinDur" type="number" min="0" max="86400" step="1" value="60">
+          </label>
+          <label class="field">
+            <span>Survey-in var limit (m²)</span>
+            <input id="atgmTmodeSvinVar" type="number" min="0" step="0.1" value="25">
+          </label>
+          <label class="field">
+            <span>Fixed pos var (m²)</span>
+            <input id="atgmTmodeFixedVar" type="number" min="0" step="0.01" value="1">
+          </label>
+          <label class="field">
+            <span>Fixed ECEF X (m)</span>
+            <input id="atgmTmodeFixedX" type="number" step="0.001" value="0">
+          </label>
+          <label class="field">
+            <span>Fixed ECEF Y (m)</span>
+            <input id="atgmTmodeFixedY" type="number" step="0.001" value="0">
+          </label>
+          <label class="field">
+            <span>Fixed ECEF Z (m)</span>
+            <input id="atgmTmodeFixedZ" type="number" step="0.001" value="0">
+          </label>
+        </div>
+        <div class="card-actions">
+          <button id="atgmApplyTmodeBtn" class="primary" type="button" disabled>Apply CFG-TMODE</button>
+          <button id="atgmTmodeFillEcefBtn" type="button" disabled>Use current ECEF</button>
+        </div>
+        <div class="action-feedback" data-card-status="tmode" hidden>
+          <strong class="result neutral"></strong>
+          <span class="summary-subtext"></span>
+        </div>
+      </section>
+
+      <section class="panel-card txt-panel" aria-label="Receiver info and text log">
+        <div class="section-heading">
+          <div>
+            <h2>Receiver Info &amp; Text Log</h2>
+            <span class="muted">Boot notices, antenna status &amp; firmware replies ($GPTXT / $PCAS06)</span>
+          </div>
+          <div class="button-row wrap-row">
+            <strong id="atgmAntennaBadge" class="result neutral">Antenna: --</strong>
+            <button id="atgmQueryPcas06Btn" type="button" disabled>Query $PCAS06</button>
+          </div>
+        </div>
+        <pre id="atgmTxtLog" class="atgm-txt-log">No $GPTXT / $PCAS06 messages received yet.</pre>
+        <div class="action-feedback" data-card-status="txt" hidden>
+          <strong class="result neutral"></strong>
+          <span class="summary-subtext"></span>
+        </div>
+      </section>
+
+      <section class="panel-card reset-panel" aria-label="Receiver Reset">
+        <div class="section-heading">
+          <div>
+            <h2>Receiver Reset</h2>
+            <span class="muted">Global module restart &amp; factory defaults ($PCAS10 / binary CFG-RST 06:02)</span>
+          </div>
+        </div>
+        <div class="reset-rows">
+          <div class="reset-row">
+            <span class="reset-row-label">NMEA ($PCAS10)</span>
+            <div class="reset-row-grid">
+              <button id="atgmResetHotBtn" type="button" disabled>Hot Start</button>
+              <button id="atgmResetWarmBtn" type="button" disabled>Warm Start</button>
+              <button id="atgmResetColdBtn" type="button" disabled>Cold Start</button>
+              <button id="atgmResetFactoryBtn" class="danger-button" type="button" disabled>Factory Reset</button>
+            </div>
+          </div>
+          <div class="reset-row">
+            <span class="reset-row-label">Binary (CFG-RST 06:02)</span>
+            <div class="reset-row-grid">
+              <button id="atgmCfgResetHotBtn" type="button" disabled>Hot (06:02)</button>
+              <button id="atgmCfgResetWarmBtn" type="button" disabled>Warm (06:02)</button>
+              <button id="atgmCfgResetColdBtn" type="button" disabled>Cold (06:02)</button>
+              <button id="atgmCfgResetFactoryBtn" class="danger-button" type="button" disabled>Factory (06:02)</button>
+            </div>
+          </div>
+        </div>
+        <div class="action-feedback" data-card-status="reset" hidden>
+          <strong class="result neutral"></strong>
+          <span class="summary-subtext"></span>
+        </div>
+      </section>
+    </section>
+
+    <section id="navigationTab" class="tab-panel">
+      <section class="connection-panel">
+        <div>
+          <h2>GNSS Navigation &amp; Satellites</h2>
+          <div id="satSummary" class="subtitle">Visible: 0 · Used in fix: 0</div>
+        </div>
+        <div class="segmented-group" role="group" aria-label="Filter satellites by constellation">
+          <button class="seg-btn active" type="button" data-sat-filter="ALL">All</button>
+          <button class="seg-btn" type="button" data-sat-filter="GPS">GPS</button>
+          <button class="seg-btn" type="button" data-sat-filter="BDS">BDS</button>
+          <button class="seg-btn" type="button" data-sat-filter="GLONASS">GLONASS</button>
+          <button class="seg-btn" type="button" data-sat-filter="GALILEO">Galileo</button>
+        </div>
+      </section>
+
+      <section class="panel-card nav-panel" aria-label="Position and velocity telemetry">
+        <div class="section-heading">
+          <div>
+            <h2>Position &amp; Velocity</h2>
+            <span class="muted">Passive stream monitor · NMEA &amp; binary navigation telemetry</span>
+          </div>
+          <strong id="navStreamState" class="result neutral">Idle</strong>
+        </div>
+        <div class="nav-telemetry-split">
+          <div class="timing-grid">
+            <div class="summary-item">
+              <span class="summary-label">Coordinates (WGS-84)</span>
+              <strong id="navPosLatLon">--</strong>
+              <span id="navPosCoordsDms" class="summary-subtext">Waiting for GNSS fix</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Altitude (MSL)</span>
+              <strong id="navPosAltValue">--</strong>
+              <span id="navPosAltDetail" class="summary-subtext">Ellipsoid &amp; geoid separation</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Speed (2D / 3D)</span>
+              <strong id="navVelSpeedValue">--</strong>
+              <span id="navVelSpeedDetail" class="summary-subtext">NMEA RMC/VTG or binary PVT</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Velocity Vector (N / E / U)</span>
+              <strong id="navVelEnuValue">--</strong>
+              <span id="navVelEnuDetail" class="summary-subtext">Requires binary PVT/velocity telemetry</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Heading &amp; Fix Mode</span>
+              <strong id="navVelHeadingValue">--</strong>
+              <span id="navPosUtcDetail" class="summary-subtext">UTC time &amp; satellites used</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Accuracy &amp; DOP</span>
+              <strong id="navPosAccValue">--</strong>
+              <span id="navPosDopDetail" class="summary-subtext">PDOP / HDOP &amp; 1σ uncertainty</span>
+            </div>
+          </div>
+
+          <div class="world-map-card" aria-label="Receiver world position map">
+            <svg id="navWorldMap" viewBox="0 0 360 180" role="img" aria-label="World map with GNSS fix marker"></svg>
+            <div class="world-map-footer">
+              <span id="navMapCaption" class="world-map-caption">Waiting for fix</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="satellites-workspace">
+        <section class="frames-panel skyplot-panel" aria-label="GNSS polar sky plot">
+          <div class="section-heading">
+            <h2>Sky Plot</h2>
+            <span class="muted">Zenith 90° · Horizon 0°</span>
+          </div>
+          <div class="skyplot-stage">
+            <svg id="satSkyPlot" viewBox="0 0 420 420" role="img" aria-label="GNSS polar sky plot"></svg>
+          </div>
+          <div id="satUnpositionedWrap" class="skyplot-unpositioned" hidden>
+            <span class="skyplot-unpositioned-title">Acquiring (awaiting ephemeris &amp; fix for coordinates):</span>
+            <div id="satUnpositionedList" class="skyplot-unpositioned-list"></div>
+          </div>
+          <div class="skyplot-legend" aria-label="Sky plot legend">
+            <span class="skyplot-legend-item">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#0f766e"/></svg>
+              GPS
+            </span>
+            <span class="skyplot-legend-item">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><polygon points="7,1 13,7 7,13 1,7" fill="#2563eb"/></svg>
+              BDS
+            </span>
+            <span class="skyplot-legend-item">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><polygon points="7,1.5 13,12 1,12" fill="#c26a0c"/></svg>
+              GLONASS
+            </span>
+            <span class="skyplot-legend-item">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="#7c3aed"/></svg>
+              Galileo
+            </span>
+            <span class="skyplot-legend-sep" aria-hidden="true">·</span>
+            <span class="skyplot-legend-item">
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#334155"/></svg>
+              Used in fix
+            </span>
+            <span class="skyplot-legend-item">
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#ffffff" stroke="#334155" stroke-width="1.8"/></svg>
+              Tracked
+            </span>
+          </div>
+          <div id="satInspectInfo" class="skyplot-inspect">Hover or click a satellite to inspect</div>
+        </section>
+
+        <section class="frames-panel sat-table-panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>System</th>
+                  <th>PRN / SV</th>
+                  <th>Elev (°)</th>
+                  <th>Azim (°)</th>
+                  <th>SNR (dB-Hz)</th>
+                  <th>PR Res (m)</th>
+                  <th>Used in fix</th>
+                  <th>Ch</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="satBody">
+                <tr>
+                  <td colspan="9" class="empty-cell">Waiting for NMEA GSV or binary satellite frames</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </section>
     </section>
   </main>

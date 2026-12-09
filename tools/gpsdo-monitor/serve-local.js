@@ -11,14 +11,15 @@ const mimeTypes = {
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
-  ".md": "text/markdown; charset=utf-8"
+  ".md": "text/markdown; charset=utf-8",
+  ".webp": "image/webp"
 };
 
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
   const pathname = decodeURIComponent(url.pathname);
   const requestedPath = pathname === "/" ? "/index.html" : pathname;
-  const filePath = path.normalize(path.join(root, requestedPath));
+  let filePath = path.normalize(path.join(root, requestedPath));
   const relativePath = path.relative(root, filePath);
 
   if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
