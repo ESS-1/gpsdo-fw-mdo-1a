@@ -799,6 +799,9 @@
         (state.cfgPrts[0] && (state.cfgPrts[0].binOut || !prt.binOut))
     );
     if (!isPrimaryPort && hasPrimary) {
+      if (elements.prtAdvDialog?.open) {
+        updatePrtAdvPreview();
+      }
       return;
     }
     const preferred =
@@ -812,7 +815,11 @@
     elements.textIn.checked = state.cfgPrt.textIn;
     setSelectValue(elements.portBaudSelect, state.cfgPrt.baudRate, "bps");
     state.baudSelectTouched = false;
-    syncPrtAdvDialogFromState();
+    if (elements.prtAdvDialog?.open) {
+      updatePrtAdvPreview();
+    } else {
+      syncPrtAdvDialogFromState();
+    }
     updateNmeaWarning();
     updateBaudWarning();
   }
@@ -1594,7 +1601,9 @@
       );
       if (!op.isCurrent()) return;
 
-      if (poll.acked === true && state.cfgNavx) {
+      if (poll.status === "tx_error") {
+        op.setStatus("TX failed", "fail", poll.error || "Write error");
+      } else if (poll.acked === true && state.cfgNavx) {
         const verdict = verifyCheck(state.cfgNavx);
         if (verdict.ok) {
           op.setStatus("CFG-NAVX verified", "pass", verdict.detail);
@@ -1606,12 +1615,15 @@
       } else {
         op.setStatus("ACK 06:07", "warn", `${label} accepted, but verify poll timed out`);
       }
+    } catch (error) {
+      op.setStatus("TX failed", "fail", error.message || "Write error");
     } finally {
       op.finish();
     }
   }
 
   elements.applySystemsCfgBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const systems = {
       gps: elements.sysGps.checked,
       bds: elements.sysBds.checked,
@@ -1715,27 +1727,45 @@
     const willBinOut = (protoMask & C.PROTO_MASK.BIN_OUT) !== 0;
 
     try {
-      if (!willBinOut && isPrimaryPort) {
+      if ((!willBinOut && isPrimaryPort) || (!isPrimaryPort && !isBinOutExpected())) {
         await window.gpsdoSerialWriteBytes(pkt);
         window.terminalLogTx?.("TX-CASIC", `${label || "CFG-PRT"} (06:00)`, S.formatHexBytes(pkt));
-        state.cfgPrt = {
+        const newPrt = {
           portId,
           protoMask,
           binIn: (protoMask & C.PROTO_MASK.BIN_IN) !== 0,
           textIn: (protoMask & C.PROTO_MASK.TEXT_IN) !== 0,
-          binOut: false,
+          binOut: willBinOut,
           textOut: (protoMask & C.PROTO_MASK.TEXT_OUT) !== 0,
           mode,
           uartMode: C.decodeUartMode?.(mode)?.label || "",
           baudRate
         };
-        state.cfgPrts[portId] = state.cfgPrt;
-        op.setStatus(
-          "BIN_OUT disabled",
-          "pass",
-          `CFG-PRT set (NMEA only @ ${baudRate} bps; binary ACKs off)`
-        );
-        updateBaudWarning();
+        state.cfgPrts[portId] = newPrt;
+        if (isPrimaryPort) {
+          state.cfgPrt = newPrt;
+          if (elements.prtAdvDialog?.open) {
+            updatePrtAdvPreview();
+          } else {
+            syncPrtAdvDialogFromState();
+          }
+          updateNmeaWarning();
+          op.setStatus(
+            "BIN_OUT disabled",
+            "pass",
+            `CFG-PRT set (NMEA only @ ${baudRate} bps; binary ACKs off)`
+          );
+          updateBaudWarning();
+        } else {
+          if (elements.prtAdvDialog?.open) {
+            updatePrtAdvPreview();
+          }
+          op.setStatus(
+            "Sent (no ACK)",
+            "warn",
+            `${label || `CFG-PRT Port ${portId}`} sent; enable BIN_OUT on active port to verify ACK`
+          );
+        }
         scheduleRender();
         return;
       }
@@ -1764,6 +1794,7 @@
         return;
       }
 
+      const prevCfgPrts = state.cfgPrts;
       state.cfgPrts = {};
       const poll = await sendCasicPollWaitAck(
         C.encodeCfgPrtPoll(),
@@ -1775,7 +1806,15 @@
       );
       if (!op.isCurrent()) return;
 
-      const verifiedPrt = (portId !== 0xff && state.cfgPrts[portId]) ? state.cfgPrts[portId] : state.cfgPrt;
+      if (poll.status === "tx_error") {
+        if (Object.keys(state.cfgPrts).length === 0) state.cfgPrts = prevCfgPrts;
+        op.setStatus("TX failed", "fail", poll.error || "Write error");
+        return;
+      }
+      if (Object.keys(state.cfgPrts).length === 0) {
+        state.cfgPrts = prevCfgPrts;
+      }
+      const verifiedPrt = portId === 0xff ? state.cfgPrt : (state.cfgPrts[portId] || null);
       if (poll.acked === true && verifiedPrt) {
         const maskOk = verifiedPrt.protoMask === protoMask;
         const baudOk = verifiedPrt.baudRate === baudRate;
@@ -1794,6 +1833,8 @@
             `Requested Port ${portId} ${C.decodeUartMode(mode).label} mask 0x${S.hexByte(protoMask)} @ ${baudRate}; module reports Port ${verifiedPrt.portId} ${uartLabel} mask 0x${S.hexByte(verifiedPrt.protoMask)} @ ${verifiedPrt.baudRate} bps`
           );
         }
+      } else if (poll.acked === true && portId !== 0xff) {
+        op.setStatus("ACK 06:00", "pass", `${label} accepted (Port ${portId} not in poll reply)`);
       } else {
         op.setStatus("ACK 06:00", "pass", `${label} accepted (verify poll ${poll.acked === false ? "NAK" : "timeout"})`);
       }
@@ -1815,11 +1856,13 @@
   }
 
   elements.applyPrtBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const { mask, baudRate } = readMainPrtMaskAndBaud();
     await applyPrt(mask, baudRate, `CFG-PRT mask=0x${S.hexByte(mask)} @ ${baudRate}`);
   });
 
   elements.presetDualProtoBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     elements.binIn.checked = true;
     elements.textIn.checked = true;
     elements.binOut.checked = true;
@@ -1834,6 +1877,7 @@
   });
 
   elements.presetNmeaOnlyBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     elements.binIn.checked = true;
     elements.textIn.checked = true;
     elements.binOut.checked = false;
@@ -1893,6 +1937,7 @@
   });
 
   elements.applyPrtAdvBtn?.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const { mask, baudRate } = readMainPrtMaskAndBaud();
     const { portId, mode, label: uartLabel } = readPrtAdvForm();
     const portTag = portId === 0xff ? "0xFF" : String(portId);
@@ -2031,6 +2076,7 @@
   }
 
   elements.applyMsgBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const checkboxes = elements.msgGrid.querySelectorAll("input[data-casic-msg-key]");
     const items = [];
     for (const cb of checkboxes) {
@@ -2053,6 +2099,7 @@
   });
 
   elements.enableSvInfoBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const enableKeys = new Set(["01:03", "01:20", "01:21", "01:22"]);
     const items = [];
     for (const key of enableKeys) {
@@ -2156,7 +2203,9 @@
       );
       if (!op.isCurrent()) return;
 
-      if (poll.acked === true && state.cfgRate) {
+      if (poll.status === "tx_error") {
+        op.setStatus("TX failed", "fail", poll.error || "Write error");
+      } else if (poll.acked === true && state.cfgRate) {
         if (state.cfgRate.intervalMs === ms) {
           op.setStatus("CFG-RATE verified", "pass", `Update interval set to ${ms} ms`);
         } else {
@@ -2169,6 +2218,8 @@
       } else {
         op.setStatus("ACK 06:04", "pass", `CFG-RATE ${ms} ms accepted`);
       }
+    } catch (error) {
+      op.setStatus("TX failed", "fail", error.message || "Write error");
     } finally {
       op.finish();
     }
@@ -2190,6 +2241,7 @@
   }
 
   elements.applyPcas03Btn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const rates = readNmeaCheckboxes();
     await sendNmeaCommand(
       C.buildPcasNmeaMask(rates),
@@ -2200,10 +2252,12 @@
   });
 
   elements.presetGpsdoNmeaBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const minimal = new Set(["GGA", "RMC", "GSA", "GSV"]);
     document.querySelectorAll("[data-nmea-msg]").forEach((cb) => {
       cb.checked = minimal.has(cb.dataset.nmeaMsg);
     });
+    setMsgRowRate("4E:07", 0);
     updateNmeaWarning();
     const rates = readNmeaCheckboxes();
     await sendNmeaCommand(
@@ -2227,6 +2281,7 @@
   }
 
   elements.applyNavxBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
     const navSystem =
       (elements.sysGps.checked ? C.NAV_SYSTEM.GPS : 0) |
       (elements.sysBds.checked ? C.NAV_SYSTEM.BDS : 0) |
@@ -2357,7 +2412,9 @@
       );
       if (!op.isCurrent()) return;
 
-      if (poll.acked === true && state.cfgTp) {
+      if (poll.status === "tx_error") {
+        op.setStatus("TX failed", "fail", poll.error || "Write error");
+      } else if (poll.acked === true && state.cfgTp) {
         const diffs = [];
         if (state.cfgTp.intervalUs !== intervalUs) {
           diffs.push(`interval=${state.cfgTp.intervalUs} µs (req ${intervalUs} µs)`);
@@ -2400,6 +2457,8 @@
       } else {
         op.setStatus("ACK 06:03", "pass", `CFG-TP accepted (verify poll ${poll.acked === false ? "NAK" : "timeout"})`);
       }
+    } catch (error) {
+      op.setStatus("TX failed", "fail", error.message || "Write error");
     } finally {
       op.finish();
     }
@@ -2434,7 +2493,7 @@
         return;
       }
       if (fix && Number.isFinite(fix.lat) && Number.isFinite(fix.lon)) {
-        const h = Number.isFinite(fix.height) ? fix.height : (Number.isFinite(fix.alt) ? fix.alt + (Number.isFinite(fix.geoidSep) ? fix.geoidSep : 0) : 0);
+        const h = Number.isFinite(fix.height) ? fix.height : (Number.isFinite(fix.alt) ? fix.alt + (Number.isFinite(fix.sepGeoid) ? fix.sepGeoid : 0) : 0);
         const ecef = geodeticToEcef(fix.lat, fix.lon, h);
         elements.tmodeFixedX.value = ecef.x.toFixed(3);
         elements.tmodeFixedY.value = ecef.y.toFixed(3);
@@ -2451,16 +2510,11 @@
       if (!isConnected()) return;
       const mode = clampInt(elements.tmodeMode?.value, 0, 2, 0);
       const svinMinDur = clampInt(elements.tmodeSvinDur?.value, 0, 86400, 60);
-      const svinVarLimitRaw = Number(elements.tmodeSvinVar?.value);
-      const svinVarLimit = Number.isFinite(svinVarLimitRaw) && svinVarLimitRaw >= 0 ? svinVarLimitRaw : 25;
-      const fixedPosVarRaw = Number(elements.tmodeFixedVar?.value);
-      const fixedPosVar = Number.isFinite(fixedPosVarRaw) && fixedPosVarRaw >= 0 ? fixedPosVarRaw : 1;
-      const fixedPosXRaw = Number(elements.tmodeFixedX?.value);
-      const fixedPosYRaw = Number(elements.tmodeFixedY?.value);
-      const fixedPosZRaw = Number(elements.tmodeFixedZ?.value);
-      const fixedPosX = Number.isFinite(fixedPosXRaw) ? fixedPosXRaw : 0;
-      const fixedPosY = Number.isFinite(fixedPosYRaw) ? fixedPosYRaw : 0;
-      const fixedPosZ = Number.isFinite(fixedPosZRaw) ? fixedPosZRaw : 0;
+      const svinVarLimit = clampFloat(elements.tmodeSvinVar?.value, 0, 1e9, 25);
+      const fixedPosVar = clampFloat(elements.tmodeFixedVar?.value, 0, 1e9, 1);
+      const fixedPosX = clampFloat(elements.tmodeFixedX?.value, -1e9, 1e9, 0);
+      const fixedPosY = clampFloat(elements.tmodeFixedY?.value, -1e9, 1e9, 0);
+      const fixedPosZ = clampFloat(elements.tmodeFixedZ?.value, -1e9, 1e9, 0);
 
       if (elements.tmodeSvinDur) elements.tmodeSvinDur.value = String(svinMinDur);
       if (elements.tmodeSvinVar) elements.tmodeSvinVar.value = String(svinVarLimit);
@@ -2519,7 +2573,9 @@
         );
         if (!op.isCurrent()) return;
 
-        if (poll.acked === true && state.cfgTmode) {
+        if (poll.status === "tx_error") {
+          op.setStatus("TX failed", "fail", poll.error || "Write error");
+        } else if (poll.acked === true && state.cfgTmode) {
           const diffs = [];
           if (state.cfgTmode.mode !== mode) diffs.push(`mode=${state.cfgTmode.mode} (req ${mode})`);
           if (state.cfgTmode.svinMinDur !== svinMinDur) diffs.push(`dur=${state.cfgTmode.svinMinDur}s (req ${svinMinDur}s)`);
@@ -2547,6 +2603,8 @@
         } else {
           op.setStatus("ACK 06:06", "pass", `CFG-TMODE accepted (verify poll ${poll.acked === false ? "NAK" : "timeout"})`);
         }
+      } catch (error) {
+        op.setStatus("TX failed", "fail", error.message || "Write error");
       } finally {
         op.finish();
       }
@@ -2611,11 +2669,23 @@
     }
   }
 
-  elements.resetHotBtn.addEventListener("click", () => sendNmeaCommand(C.buildPcasReset(0), "Reset sent", "Hot Start ($PCAS10,0)", "reset"));
-  elements.resetWarmBtn.addEventListener("click", () => sendNmeaCommand(C.buildPcasReset(1), "Reset sent", "Warm Start ($PCAS10,1)", "reset"));
-  elements.resetColdBtn.addEventListener("click", () => sendNmeaCommand(C.buildPcasReset(2), "Reset sent", "Cold Start ($PCAS10,2)", "reset"));
+  elements.resetHotBtn.addEventListener("click", () => {
+    resetAllSafetyArms();
+    sendNmeaCommand(C.buildPcasReset(0), "Reset sent", "Hot Start ($PCAS10,0)", "reset");
+  });
+  elements.resetWarmBtn.addEventListener("click", () => {
+    resetAllSafetyArms();
+    sendNmeaCommand(C.buildPcasReset(1), "Reset sent", "Warm Start ($PCAS10,1)", "reset");
+  });
+  elements.resetColdBtn.addEventListener("click", () => {
+    resetAllSafetyArms();
+    sendNmeaCommand(C.buildPcasReset(2), "Reset sent", "Cold Start ($PCAS10,2)", "reset");
+  });
 
   elements.resetFactoryBtn.addEventListener("click", async () => {
+    if (!isConnected()) return;
+    resetClearFlashArm();
+    resetCfgFactoryArm();
     if (!state.factoryArmed) {
       state.factoryArmed = true;
       elements.resetFactoryBtn.textContent = "Confirm Factory Reset";
@@ -2630,17 +2700,28 @@
   });
 
   if (elements.cfgResetHotBtn) {
-    elements.cfgResetHotBtn.addEventListener("click", () => sendCasicReset(0, "Hot Start"));
+    elements.cfgResetHotBtn.addEventListener("click", () => {
+      resetAllSafetyArms();
+      sendCasicReset(0, "Hot Start");
+    });
   }
   if (elements.cfgResetWarmBtn) {
-    elements.cfgResetWarmBtn.addEventListener("click", () => sendCasicReset(1, "Warm Start"));
+    elements.cfgResetWarmBtn.addEventListener("click", () => {
+      resetAllSafetyArms();
+      sendCasicReset(1, "Warm Start");
+    });
   }
   if (elements.cfgResetColdBtn) {
-    elements.cfgResetColdBtn.addEventListener("click", () => sendCasicReset(2, "Cold Start"));
+    elements.cfgResetColdBtn.addEventListener("click", () => {
+      resetAllSafetyArms();
+      sendCasicReset(2, "Cold Start");
+    });
   }
   if (elements.cfgResetFactoryBtn) {
     elements.cfgResetFactoryBtn.addEventListener("click", async () => {
       if (!isConnected()) return;
+      resetClearFlashArm();
+      resetFactoryArm();
       if (!state.cfgFactoryArmed) {
         state.cfgFactoryArmed = true;
         elements.cfgResetFactoryBtn.textContent = "Confirm Factory Reset";

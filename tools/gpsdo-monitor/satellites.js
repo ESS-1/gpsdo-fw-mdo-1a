@@ -36,7 +36,8 @@
     posAccValue: document.getElementById("navPosAccValue"),
     posDopDetail: document.getElementById("navPosDopDetail"),
     worldMap: document.getElementById("navWorldMap"),
-    worldMapCaption: document.getElementById("navMapCaption")
+    worldMapCaption: document.getElementById("navMapCaption"),
+    navigationTab: document.getElementById("navigationTab")
   };
 
   const state = {
@@ -603,7 +604,9 @@
       elements.inspectInfo.textContent = `No ${state.satFilter} satellites in view`;
       elements.inspectInfo.classList.remove("active");
     } else {
-      const plottable = state.lastFiltered.filter((s) => s.elev !== null && s.azim !== null && s.elev >= 0);
+      const plottable = state.lastFiltered.filter(
+        (s) => s.elev !== null && s.azim !== null && Number.isFinite(s.elev) && Number.isFinite(s.azim)
+      );
       const unpositioned = state.lastFiltered.filter((s) => s.elev === null || s.azim === null);
       if (plottable.length > 0) {
         elements.inspectInfo.textContent = "Hover or click a satellite to inspect";
@@ -934,6 +937,9 @@
       state.renderTimer = null;
     }
     if (!elements.satSummary || !elements.satBody) {
+      return;
+    }
+    if (elements.navigationTab && elements.navigationTab.classList && !elements.navigationTab.classList.contains("active")) {
       return;
     }
 

@@ -16,8 +16,16 @@ const mimeTypes = {
 };
 
 const server = http.createServer((request, response) => {
-  const url = new URL(request.url, `http://${request.headers.host}`);
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try {
+    const host = request.headers.host || `127.0.0.1:${port}`;
+    const url = new URL(request.url || "/", `http://${host}`);
+    pathname = decodeURIComponent(url.pathname);
+  } catch (_err) {
+    response.writeHead(400);
+    response.end("Bad request");
+    return;
+  }
   const requestedPath = pathname === "/" ? "/index.html" : pathname;
   let filePath = path.normalize(path.join(root, requestedPath));
   const relativePath = path.relative(root, filePath);

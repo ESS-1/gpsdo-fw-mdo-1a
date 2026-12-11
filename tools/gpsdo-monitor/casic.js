@@ -693,7 +693,7 @@
 
       const height = finiteOrNull(heightRaw);
       const sepGeoid = finiteOrNull(sepGeoidRaw);
-      const alt = height !== null && sepGeoid !== null ? height - sepGeoid : height;
+      const alt = height !== null && sepGeoid !== null ? height - sepGeoid : null;
 
       return {
         type: "NAV-PV",
@@ -783,8 +783,8 @@
 
     if (frame.cls === CLASS_MON && frame.id === MSG_MON_VER && p.length >= 32) {
       const dec = new TextDecoder("ascii");
-      const swVersion = dec.decode(p.slice(0, 32)).replace(/\0+$/, "").trim();
-      const hwVersion = p.length >= 64 ? dec.decode(p.slice(32, 64)).replace(/\0+$/, "").trim() : "";
+      const swVersion = dec.decode(p.slice(0, 32)).split("\0")[0].trim();
+      const hwVersion = p.length >= 64 ? dec.decode(p.slice(32, 64)).split("\0")[0].trim() : "";
       return {
         type: "MON-VER",
         data: { swVersion, hwVersion }
@@ -1095,13 +1095,14 @@
             state.nmeaFix.vdop = vdop;
           }
         }
+        state.nmeaFix.updatedAt = now;
         return;
       }
 
       if (sentence === "GSV" && fields.length >= 4) {
         const totalMsgs = parseInt(fields[1], 10);
         const msgNum = parseInt(fields[2], 10);
-        if (!Number.isFinite(totalMsgs) || !Number.isFinite(msgNum) || msgNum < 1) {
+        if (!Number.isFinite(totalMsgs) || !Number.isFinite(msgNum) || totalMsgs < 1 || msgNum < 1) {
           return;
         }
         const sys = mapTalkerToSystem(talker);
@@ -1271,7 +1272,10 @@
             state.nmeaFix.lat = lat;
             state.nmeaFix.lon = lon;
           }
-        } else if (fields[6] === "V" && state.nmeaFix.fixQuality === null) {
+          if (state.nmeaFix.fixQuality === null || state.nmeaFix.fixQuality === 0) {
+            state.nmeaFix.fixQuality = 1;
+          }
+        } else if (fields[6] === "V" && (state.nmeaFix.fixQuality === null || state.nmeaFix.fixQuality === 1)) {
           state.nmeaFix.fixQuality = 0;
         }
         state.nmeaFix.updatedAt = now;
@@ -1467,11 +1471,12 @@
             if (now - ts <= OBSERVE_WINDOW_MS) cnt += 1;
           }
           gsaCounts[prop] = cnt;
-          if (cnt > 0) hasGsaCounts = true;
+          hasGsaCounts = true;
         }
       }
 
-      const dopData = state.dop;
+      const useDop = dopFresh || (state.dop !== null && !pvFresh && !nmeaFresh);
+      const dopData = useDop ? state.dop : null;
       const pDopVal = dopFresh && dopData?.pDop !== null && dopData?.pDop !== undefined
         ? dopData.pDop
         : pick("pDop");
@@ -1529,12 +1534,28 @@
         gsaFixType: state.nmeaFix.gsaFixType,
         posValid: pvFresh ? state.binPv.posValid : (sol ? sol.posValid : state.binPv.posValid),
         velValid: pvFresh ? state.binPv.velValid : (sol ? sol.velValid : state.binPv.velValid),
-        satsUsed: (pvFresh && state.binPv.satsUsed !== null)
+        satsUsed: (useBinPv && state.binPv.satsUsed !== null)
           ? state.binPv.satsUsed
-          : (solFresh && sol && sol.numSV !== null ? sol.numSV : pick("satsUsed")),
-        numSVGPS: useBinPv || state.binPv.numSVGPS !== null ? state.binPv.numSVGPS : (sol ? sol.numSVGPS : (hasGsaCounts ? gsaCounts.gps : null)),
-        numSVBDS: useBinPv || state.binPv.numSVBDS !== null ? state.binPv.numSVBDS : (sol ? sol.numSVBDS : (hasGsaCounts ? gsaCounts.bds : null)),
-        numSVGLN: useBinPv || state.binPv.numSVGLN !== null ? state.binPv.numSVGLN : (sol ? sol.numSVGLN : (hasGsaCounts ? gsaCounts.glonass : null)),
+          : (useBinSol && sol && sol.numSV !== null
+            ? sol.numSV
+            : (state.nmeaFix.satsUsed !== null
+              ? state.nmeaFix.satsUsed
+              : (hasGsaCounts ? null : pick("satsUsed")))),
+        numSVGPS: useBinPv
+          ? state.binPv.numSVGPS
+          : (useBinSol && sol
+            ? sol.numSVGPS
+            : (hasGsaCounts ? gsaCounts.gps : (sol ? sol.numSVGPS : state.binPv.numSVGPS))),
+        numSVBDS: useBinPv
+          ? state.binPv.numSVBDS
+          : (useBinSol && sol
+            ? sol.numSVBDS
+            : (hasGsaCounts ? gsaCounts.bds : (sol ? sol.numSVBDS : state.binPv.numSVBDS))),
+        numSVGLN: useBinPv
+          ? state.binPv.numSVGLN
+          : (useBinSol && sol
+            ? sol.numSVGLN
+            : (hasGsaCounts ? gsaCounts.glonass : (sol ? sol.numSVGLN : state.binPv.numSVGLN))),
         numSVGAL: hasGsaCounts && gsaCounts.galileo > 0 ? gsaCounts.galileo : null,
         utcTime: state.nmeaFix.utcTime,
         utcDate: state.nmeaFix.utcDate,

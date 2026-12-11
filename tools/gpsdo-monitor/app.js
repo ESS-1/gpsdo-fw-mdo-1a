@@ -50,6 +50,7 @@ const state = {
   serialReader: null,
   serialWriter: null,
   serialActive: false,
+  serialConnecting: false,
   baudRate: 115200,
   renderTimer: null,
   stats: makeStats()
@@ -192,11 +193,9 @@ function detectNmeaModuleHint(payload) {
   }
   if (/^G[PNLBA]TXT,/.test(payload)) {
     const upper = payload.toUpperCase();
-    if (upper.includes("U-BLOX") || upper.includes("UBLOX") || upper.includes("MOD=")) {
-      state.stats.nmeaModuleHint = "U-BLOX";
-      state.stats.nmeaHintReason = "u-blox TXT banner";
-    } else if (
+    if (
       upper.includes("ATGM") ||
+      upper.includes("AT6558") ||
       upper.includes("MA=CASIC") ||
       upper.includes("IC=AT") ||
       upper.includes("SW=URANUS") ||
@@ -207,6 +206,9 @@ function detectNmeaModuleHint(payload) {
     ) {
       state.stats.nmeaModuleHint = "ATGM336H";
       state.stats.nmeaHintReason = "CASIC TXT banner";
+    } else if (upper.includes("U-BLOX") || upper.includes("UBLOX") || upper.includes("MOD=")) {
+      state.stats.nmeaModuleHint = "U-BLOX";
+      state.stats.nmeaHintReason = "u-blox TXT banner";
     }
   }
 }
@@ -311,8 +313,10 @@ function feedBytes(bytes, finalChunk) {
   scheduleRender();
 }
 
+const serialTextEncoder = new TextEncoder();
+
 function feedText(text, finalChunk) {
-  const encoded = text ? new TextEncoder().encode(text) : new Uint8Array(0);
+  const encoded = text ? serialTextEncoder.encode(text) : new Uint8Array(0);
   feedBytes(encoded, finalChunk);
 }
 
@@ -628,20 +632,21 @@ function resizeCanvas(canvas) {
   return { width, height, dpr };
 }
 
-function drawEmptyChart(ctx, width, height, text) {
+function drawEmptyChart(ctx, width, height, text, dpr) {
   ctx.fillStyle = "#f9fbfc";
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "#657384";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "14px system-ui, sans-serif";
+  ctx.font = `${14 * (dpr || 1)}px system-ui, sans-serif`;
   ctx.fillText(text, width / 2, height / 2);
 }
 
 function countGaps(points) {
   let gaps = 0;
   for (let i = 1; i < points.length; i += 1) {
-    if (points[i].uptime - points[i - 1].uptime > GAP_SECONDS) {
+    const dt = points[i].uptime - points[i - 1].uptime;
+    if (dt <= 0 || dt > GAP_SECONDS) {
       gaps += 1;
     }
   }
@@ -669,6 +674,10 @@ function paddedRange(values) {
 
 function drawChart() {
   const canvas = elements.chart;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return;
+  }
   const ctx = canvas.getContext("2d");
   const { width, height, dpr } = resizeCanvas(canvas);
   const showMean = elements.meanToggle.checked;
@@ -693,22 +702,30 @@ function drawChart() {
   }
 
   if (!showMean && !showInstant) {
-    drawEmptyChart(ctx, width, height, "No chart selected");
+    drawEmptyChart(ctx, width, height, "No chart selected", dpr);
     return;
   }
 
   if (state.points.length === 0) {
-    drawEmptyChart(ctx, width, height, "Waiting for PGDOS frames");
+    drawEmptyChart(ctx, width, height, "Waiting for PGDOS frames", dpr);
     return;
   }
 
   if (meanValues.length === 0 && instantValues.length === 0) {
-    drawEmptyChart(ctx, width, height, "PPB values are unset");
+    drawEmptyChart(ctx, width, height, "PPB values are unset", dpr);
     return;
   }
 
-  const xMin = state.points[0].uptime;
-  const xMax = Math.max(xMin + 1, state.points[state.points.length - 1].uptime);
+  let xMin = state.points[0].uptime;
+  let xMax = xMin;
+  for (let i = 1; i < state.points.length; i += 1) {
+    const u = state.points[i].uptime;
+    if (u < xMin) xMin = u;
+    if (u > xMax) xMax = u;
+  }
+  if (xMax <= xMin) {
+    xMax = xMin + 1;
+  }
   const meanRange = showMean ? paddedRange(meanValues) : null;
   const instantRange = showInstant ? paddedRange(instantValues) : null;
   const plotW = width - pad.left - pad.right;
@@ -788,7 +805,8 @@ function drawSeries(ctx, key, color, xFor, yFor, dpr) {
     }
     const x = xFor(point.uptime);
     const y = yFor(value);
-    if (previous === null || point.uptime - previous.uptime > GAP_SECONDS) {
+    const dt = previous !== null ? point.uptime - previous.uptime : 0;
+    if (previous === null || dt <= 0 || dt > GAP_SECONDS) {
       ctx.moveTo(x, y);
     } else {
       ctx.lineTo(x, y);
@@ -829,6 +847,12 @@ async function connectSerial() {
     window.onGpsdoConnectionChange?.(false, "Web Serial unavailable");
     return;
   }
+  if (state.serialActive || state.serialConnecting) {
+    return;
+  }
+
+  state.serialConnecting = true;
+  elements.connectBtn.disabled = true;
 
   try {
     const parsedBaud = Math.round(Number(elements.baudInput.value));
@@ -840,6 +864,7 @@ async function connectSerial() {
     state.serialReader = state.serialPort.readable.getReader();
     state.serialWriter = state.serialPort.writable.getWriter();
     state.serialActive = true;
+    state.serialConnecting = false;
     const portInfoText = describeSerialPort(state.serialPort);
     const connLabel = `Connected @ ${baudRate}`;
     const fullConnLabel = portInfoText ? `${connLabel} · ${portInfoText}` : connLabel;
@@ -853,8 +878,11 @@ async function connectSerial() {
     render();
     readSerialLoop();
   } catch (error) {
+    state.serialConnecting = false;
     if (state.serialPort || state.serialReader || state.serialWriter || state.serialActive) {
       await closeSerial();
+    } else {
+      elements.connectBtn.disabled = false;
     }
     setInputStatus(error.name === "NotFoundError" ? "Serial not selected" : "Serial error", "");
     window.terminalSetConnectionStatus?.(false, "Disconnected", "");
@@ -888,35 +916,40 @@ async function readSerialLoop() {
 }
 
 async function closeSerial() {
+  const reader = state.serialReader;
+  const writer = state.serialWriter;
+  const port = state.serialPort;
   state.serialActive = false;
-  if (state.serialReader !== null) {
+  state.serialConnecting = false;
+  state.serialReader = null;
+  state.serialWriter = null;
+  state.serialPort = null;
+
+  if (reader !== null) {
     try {
-      await state.serialReader.cancel();
+      await reader.cancel();
     } catch (error) {
       // The reader may already be closed by the stream.
     }
     try {
-      state.serialReader.releaseLock();
+      reader.releaseLock();
     } catch (error) {
       // Some browsers release the lock during cancel.
     }
-    state.serialReader = null;
   }
-  if (state.serialWriter !== null) {
+  if (writer !== null) {
     try {
-      state.serialWriter.releaseLock();
+      writer.releaseLock();
     } catch (error) {
       // The writer may already be released.
     }
-    state.serialWriter = null;
   }
-  if (state.serialPort !== null) {
+  if (port !== null) {
     try {
-      await state.serialPort.close();
+      await port.close();
     } catch (error) {
       // The port may already be closed after an unplug or read error.
     }
-    state.serialPort = null;
   }
 
   elements.connectBtn.disabled = false;
@@ -941,8 +974,7 @@ window.gpsdoSerialWrite = async function gpsdoSerialWrite(text) {
   if (!window.gpsdoSerialIsConnected()) {
     throw new Error("Serial port is not connected");
   }
-  const encoder = new TextEncoder();
-  await state.serialWriter.write(encoder.encode(text));
+  await state.serialWriter.write(serialTextEncoder.encode(text));
 };
 
 window.gpsdoSerialWriteBytes = async function gpsdoSerialWriteBytes(bytes) {

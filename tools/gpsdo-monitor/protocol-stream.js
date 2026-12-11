@@ -102,31 +102,51 @@
     const decoder = new TextDecoder("utf-8", { fatal: false });
 
     let queue = new Uint8Array(0);
+    let queuePos = 0;
     let textBytes = [];
+
+    function remainingLength() {
+      return queue.length - queuePos;
+    }
 
     function appendQueue(chunk) {
       if (!chunk || chunk.length === 0) {
         return;
       }
-      if (queue.length === 0) {
+      const rem = remainingLength();
+      if (rem === 0) {
         queue = new Uint8Array(chunk);
+        queuePos = 0;
         return;
       }
-      const merged = new Uint8Array(queue.length + chunk.length);
-      merged.set(queue, 0);
-      merged.set(chunk, queue.length);
+      const merged = new Uint8Array(rem + chunk.length);
+      merged.set(queue.subarray(queuePos), 0);
+      merged.set(chunk, rem);
       queue = merged;
+      queuePos = 0;
     }
 
     function consumeQueue(count) {
       if (count <= 0) {
         return;
       }
-      if (count >= queue.length) {
+      queuePos += count;
+      if (queuePos >= queue.length) {
         queue = new Uint8Array(0);
+        queuePos = 0;
+      }
+    }
+
+    function compactQueue() {
+      if (queuePos === 0) {
         return;
       }
-      queue = queue.slice(count);
+      if (queuePos >= queue.length) {
+        queue = new Uint8Array(0);
+      } else {
+        queue = queue.slice(queuePos);
+      }
+      queuePos = 0;
     }
 
     function flushTextBuffer() {
@@ -145,15 +165,16 @@
     }
 
     function tryParseCasicAtStart() {
-      if (queue.length < 6) {
+      const rem = remainingLength();
+      if (rem < 6) {
         return "need-more";
       }
-      const length = queue[2] | (queue[3] << 8);
-      const cls = queue[4];
-      const id = queue[5];
+      const length = queue[queuePos + 2] | (queue[queuePos + 3] << 8);
+      const cls = queue[queuePos + 4];
+      const id = queue[queuePos + 5];
 
       if (length > MAX_BINARY_PAYLOAD || length % 4 !== 0) {
-        const rawHdr = queue.slice(0, 6);
+        const rawHdr = queue.slice(queuePos, queuePos + 6);
         onBinaryFrame({
           protocol: "CASIC",
           ok: false,
@@ -172,11 +193,11 @@
       }
 
       const totalLength = 6 + length + 4;
-      if (queue.length < totalLength) {
+      if (rem < totalLength) {
         return "need-more";
       }
 
-      const raw = queue.slice(0, totalLength);
+      const raw = queue.slice(queuePos, queuePos + totalLength);
       const payload = raw.slice(6, 6 + length);
       const expected = computeCasicChecksum(cls, id, length, payload);
       const ckOff = 6 + length;
@@ -223,15 +244,16 @@
     }
 
     function tryParseUbxAtStart() {
-      if (queue.length < 6) {
+      const rem = remainingLength();
+      if (rem < 6) {
         return "need-more";
       }
-      const cls = queue[2];
-      const id = queue[3];
-      const length = queue[4] | (queue[5] << 8);
+      const cls = queue[queuePos + 2];
+      const id = queue[queuePos + 3];
+      const length = queue[queuePos + 4] | (queue[queuePos + 5] << 8);
 
       if (length > MAX_BINARY_PAYLOAD) {
-        const rawHdr = queue.slice(0, 6);
+        const rawHdr = queue.slice(queuePos, queuePos + 6);
         onBinaryFrame({
           protocol: "UBX",
           ok: false,
@@ -250,11 +272,11 @@
       }
 
       const totalLength = 6 + length + 2;
-      if (queue.length < totalLength) {
+      if (rem < totalLength) {
         return "need-more";
       }
 
-      const raw = queue.slice(0, totalLength);
+      const raw = queue.slice(queuePos, queuePos + totalLength);
       const payload = raw.slice(6, 6 + length);
       const expected = computeUbxChecksum(raw, length);
       const actualCkA = raw[6 + length];
@@ -296,11 +318,12 @@
     }
 
     function drain(isFinal) {
-      while (queue.length > 0) {
-        const b0 = queue[0];
+      while (queuePos < queue.length) {
+        const b0 = queue[queuePos];
+        const rem = remainingLength();
 
         if (b0 === CASIC_SYNC_1) {
-          if (queue.length === 1) {
+          if (rem === 1) {
             if (isFinal) {
               textBytes.push(b0);
               consumeQueue(1);
@@ -308,12 +331,12 @@
             }
             break;
           }
-          if (queue[1] === CASIC_SYNC_2) {
+          if (queue[queuePos + 1] === CASIC_SYNC_2) {
             flushTextBuffer();
             const status = tryParseCasicAtStart();
             if (status === "need-more") {
               if (isFinal) {
-                consumeQueue(queue.length);
+                consumeQueue(rem);
               }
               break;
             }
@@ -322,7 +345,7 @@
         }
 
         if (b0 === UBX_SYNC_1) {
-          if (queue.length === 1) {
+          if (rem === 1) {
             if (isFinal) {
               textBytes.push(b0);
               consumeQueue(1);
@@ -330,12 +353,12 @@
             }
             break;
           }
-          if (queue[1] === UBX_SYNC_2) {
+          if (queue[queuePos + 1] === UBX_SYNC_2) {
             flushTextBuffer();
             const status = tryParseUbxAtStart();
             if (status === "need-more") {
               if (isFinal) {
-                consumeQueue(queue.length);
+                consumeQueue(rem);
               }
               break;
             }
@@ -363,6 +386,7 @@
         }
       }
 
+      compactQueue();
       if (isFinal) {
         flushTextBuffer();
       }
@@ -382,6 +406,7 @@
       },
       reset() {
         queue = new Uint8Array(0);
+        queuePos = 0;
         textBytes = [];
       }
     };

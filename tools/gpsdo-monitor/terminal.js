@@ -260,8 +260,8 @@
     }
     if (frame.protocol === "CASIC" && clsId === "0A:04" && p.length >= 32) {
       const dec = new TextDecoder("ascii");
-      const sw = dec.decode(p.slice(0, 32)).replace(/\0+$/, "").trim();
-      const hw = p.length >= 64 ? dec.decode(p.slice(32, 64)).replace(/\0+$/, "").trim() : "";
+      const sw = dec.decode(p.slice(0, 32)).split("\0")[0].trim();
+      const hw = p.length >= 64 ? dec.decode(p.slice(32, 64)).split("\0")[0].trim() : "";
       return [hw, sw].filter(Boolean).join(" · ") || "OK";
     }
     return "OK";
@@ -363,6 +363,7 @@
       window.clearTimeout(state.logFlushTimer);
       state.logFlushTimer = null;
     }
+    updateCounts();
     if (!state.dirty) {
       return;
     }
@@ -530,14 +531,12 @@
       return;
     }
     state.lineCount += 1;
-    updateCounts();
     const kind = trimmed.startsWith("$PGDOS,") ? "pgdos" : "nmea";
     pushEntry(kind, "RX", trimmed);
   }
 
   function handleBinaryFrame(frame) {
     state.binaryCount += 1;
-    updateCounts();
     const msgName = describeBinaryMessage(frame.protocol, frame.cls, frame.id);
     const key = `${hexByte(frame.cls)}:${hexByte(frame.id)}`;
     const summary = summarizeBinaryPayload(frame);
@@ -607,6 +606,10 @@
   elements.loadHotStartBtn.addEventListener("click", loadHotStartCommand);
   elements.loadPollPrtBtn.addEventListener("click", loadPollPrtCommand);
   elements.clearLogBtn.addEventListener("click", () => {
+    if (state.logFlushTimer !== null) {
+      window.clearTimeout(state.logFlushTimer);
+      state.logFlushTimer = null;
+    }
     state.entries = [];
     state.rxBuffer = "";
     state.lineCount = 0;
