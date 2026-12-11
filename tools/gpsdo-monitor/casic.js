@@ -324,6 +324,11 @@
       dv.setUint8(13, Number(opts.navSystem) & 0xff);
       mask |= 0x0100;
     }
+    if (opts.staticHoldTh !== undefined) {
+      const val = Number(opts.staticHoldTh);
+      dv.setFloat32(40, Number.isFinite(val) && val >= 0 ? val : 0, true);
+      mask |= 0x2000;
+    }
 
     dv.setUint32(0, mask >>> 0, true);
     return buildPacket(CLASS_CFG, MSG_CFG_NAVX, buf);
@@ -352,6 +357,19 @@
       stopBits,
       label: `${dataBits}${parity}${stopBits}`
     };
+  }
+
+  function encodeUartMode(opts, baseMode = 0x08c0) {
+    const dataBitsMap = { 5: 0, 6: 1, 7: 2, 8: 3 };
+    const parityMap = { E: 0, O: 1, N: 4 };
+    const stopBitsMap = { "1": 0, "1.5": 1, "2": 2 };
+
+    const charCode = dataBitsMap[Number(opts?.dataBits)] ?? 3;
+    const parityCode = parityMap[String(opts?.parity || "N").toUpperCase()] ?? 4;
+    const stopCode = stopBitsMap[String(opts?.stopBits || "1")] ?? 0;
+
+    const preserved = Number.isFinite(Number(baseMode)) ? (Number(baseMode) & ~0x3ec0) : 0;
+    return (preserved | (charCode << 6) | (parityCode << 9) | (stopCode << 12)) & 0xffff;
   }
 
   function decodeBinaryFrame(frame) {
@@ -456,6 +474,8 @@
 
     if (frame.cls === CLASS_CFG && frame.id === MSG_CFG_NAVX && p.length >= 16) {
       const navSystem = dv.getUint8(13);
+      const rawStaticHold = p.length >= 44 ? dv.getFloat32(40, true) : NaN;
+      const staticHoldTh = Number.isFinite(rawStaticHold) && rawStaticHold >= 0 ? rawStaticHold : null;
       return {
         type: "CFG-NAVX",
         data: {
@@ -469,6 +489,7 @@
           minElev: dv.getInt8(11),
           drLimit: dv.getUint8(12),
           navSystem,
+          staticHoldTh,
           gps: (navSystem & NAV_SYSTEM.GPS) !== 0,
           bds: (navSystem & NAV_SYSTEM.BDS) !== 0,
           glonass: (navSystem & NAV_SYSTEM.GLONASS) !== 0,
@@ -1723,6 +1744,7 @@
     encodeCfgNavxPoll,
     encodeCfgNavxSet,
     decodeUartMode,
+    encodeUartMode,
     decodeBinaryFrame,
     hasValidFix,
     formatFixQualityLabel,

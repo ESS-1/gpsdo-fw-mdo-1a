@@ -8,7 +8,7 @@
   --line: #d8e0e8;
   --accent: #0f766e;
   --accent-2: #2563eb;
-  --warn: #b7791f;
+  --warn: #92580a;
   --bad: #b42318;
   --good-bg: #dff7ec;
   --warn-bg: #fff2cc;
@@ -99,6 +99,7 @@ h1,
 h2 {
   margin: 0;
   letter-spacing: 0;
+  text-wrap: balance;
 }
 
 h1 {
@@ -502,7 +503,7 @@ main {
 
 input,
 select {
-  min-height: 38px;
+  min-height: 36px;
   border: 1px solid #b9c6d4;
   border-radius: 6px;
   background: #ffffff;
@@ -624,8 +625,53 @@ tbody tr:last-child td {
   font-size: 13px;
 }
 
-.panel-card .warning-banner {
+.panel-card .warning-banner,
+.prt-dialog-body .warning-banner {
   margin-bottom: 0;
+}
+
+dialog.prt-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: 100%;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+dialog.prt-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.prt-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.prt-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prt-mode-readout {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .warning-banner code {
@@ -653,6 +699,34 @@ tbody tr:last-child td {
 
 .panel-card .section-heading {
   margin-bottom: 0;
+  flex-wrap: wrap;
+}
+
+.panel-card .section-heading > .muted {
+  text-align: right;
+}
+
+button.meta-link-btn {
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  white-space: normal;
+}
+
+button.meta-link-btn:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: #0b5f59;
+  text-decoration-style: solid;
 }
 
 .subcard-heading {
@@ -872,6 +946,12 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+.tmode-coords-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
 .tmode-panel,
 .txt-panel,
 .reset-panel {
@@ -886,14 +966,14 @@ tbody tr:last-child td {
 
 .reset-row {
   display: grid;
-  grid-template-columns: 172px minmax(0, 1fr);
+  grid-template-columns: 160px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
 }
 
 .reset-row-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(120px, 168px));
+  grid-template-columns: repeat(4, minmax(112px, 148px));
   justify-content: end;
   gap: 8px;
 }
@@ -1312,8 +1392,14 @@ tbody tr:last-child td {
   .checkbox-grid-2,
   .msg-grid,
   .navx-form-grid,
-  .tmode-form-grid {
+  .tmode-form-grid,
+  .tmode-coords-grid {
     grid-template-columns: 1fr;
+  }
+
+  .panel-card .section-heading > .muted,
+  button.meta-link-btn {
+    text-align: left;
   }
 
   .reset-row-grid {
@@ -1335,5 +1421,14 @@ tbody tr:last-child td {
 
   main {
     padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

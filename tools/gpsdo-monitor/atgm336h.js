@@ -35,6 +35,18 @@
     portBaudSelect: document.getElementById("atgmPortBaudSelect"),
     portBaudHint: document.getElementById("atgmPortBaudHint"),
     portPrtMeta: document.getElementById("atgmPortPrtMeta"),
+    prtAdvDialog: document.getElementById("atgmPrtAdvDialog"),
+    openPrtAdvBtn: document.getElementById("atgmOpenPrtAdvBtn"),
+    closePrtAdvBtn: document.getElementById("atgmClosePrtAdvBtn"),
+    prtAdvMeta: document.getElementById("atgmPrtAdvMeta"),
+    prtAdvPortId: document.getElementById("atgmPrtAdvPortId"),
+    prtAdvDataBits: document.getElementById("atgmPrtAdvDataBits"),
+    prtAdvParity: document.getElementById("atgmPrtAdvParity"),
+    prtAdvStopBits: document.getElementById("atgmPrtAdvStopBits"),
+    prtAdvModePreview: document.getElementById("atgmPrtAdvModePreview"),
+    prtAdvCachedInfo: document.getElementById("atgmPrtAdvCachedInfo"),
+    applyPrtAdvBtn: document.getElementById("atgmApplyPrtAdvBtn"),
+    resetPrtAdvDefaultBtn: document.getElementById("atgmResetPrtAdvDefaultBtn"),
     applyPrtBtn: document.getElementById("atgmApplyPrtBtn"),
     presetDualProtoBtn: document.getElementById("atgmPresetDualProtoBtn"),
     presetNmeaOnlyBtn: document.getElementById("atgmPresetNmeaOnlyBtn"),
@@ -54,6 +66,7 @@
     minElev: document.getElementById("atgmMinElev"),
     iniFix3d: document.getElementById("atgmIniFix3d"),
     drLimit: document.getElementById("atgmDrLimit"),
+    staticHold: document.getElementById("atgmStaticHold"),
     applyNavxBtn: document.getElementById("atgmApplyNavxBtn"),
     tpInterval: document.getElementById("atgmTpInterval"),
     tpWidth: document.getElementById("atgmTpWidth"),
@@ -193,6 +206,7 @@
       elements.applySystemsPcasBtn,
       elements.applySystemsCfgBtn,
       elements.applyPrtBtn,
+      elements.applyPrtAdvBtn,
       elements.presetDualProtoBtn,
       elements.presetNmeaOnlyBtn,
       elements.applyMsgBtn,
@@ -798,6 +812,7 @@
     elements.textIn.checked = state.cfgPrt.textIn;
     setSelectValue(elements.portBaudSelect, state.cfgPrt.baudRate, "bps");
     state.baudSelectTouched = false;
+    syncPrtAdvDialogFromState();
     updateNmeaWarning();
     updateBaudWarning();
   }
@@ -823,6 +838,12 @@
     setSelectValue(elements.iniFix3d, navx.iniFix3D, "Mode");
     if (elements.drLimit) {
       elements.drLimit.value = String(navx.drLimit ?? 0);
+    }
+    if (elements.staticHold) {
+      elements.staticHold.value =
+        navx.staticHoldTh !== null && navx.staticHoldTh !== undefined
+          ? String(Number(navx.staticHoldTh.toFixed(3)))
+          : "0";
     }
   }
 
@@ -1199,7 +1220,7 @@
     const tpTag = tpActive ? "live" : (timTp.hasData ? "stale" : "idle");
     const utcTag = utcActive ? "live" : (timeUtc.hasData ? "stale" : "idle");
     const stTag = statusActive ? "live" : (navStatus.hasData ? "stale" : "idle");
-    elements.timingMsgDetail.textContent = `11:${clkTag} · TP:${tpTag} · UTC:${utcTag} · ST:${stTag}`;
+    elements.timingMsgDetail.textContent = `CLK:${clkTag} · TP:${tpTag} · UTC:${utcTag} · ST:${stTag}`;
 
     if (!state.connected) {
       elements.timingMsgValue.textContent = "Idle";
@@ -1228,7 +1249,7 @@
       elements.timingStreamState.textContent = "Partial";
       elements.timingStreamState.className = "result neutral";
       elements.timingWarning.textContent =
-        "Receiving NAV-CLOCK (01:11) only — TIM-TP (02:00) is not arriving. Enable TIM-TP in Binary Messages (CFG-MSG) above to see 1PPS quantization error and pulse epoch.";
+        "Receiving NAV-CLOCK (01:11) only — TIM-TP (02:00) is not arriving. Enable TIM-TP in Binary Messages (CFG-MSG) to see 1PPS quantization error and pulse epoch.";
       elements.timingWarning.hidden = !shouldWarn;
       return;
     }
@@ -1238,7 +1259,7 @@
       elements.timingStreamState.textContent = "Partial";
       elements.timingStreamState.className = "result neutral";
       elements.timingWarning.textContent =
-        "Receiving TIM-TP (02:00) only — NAV-CLOCK (01:11) is not arriving. Enable NAV-CLOCK in Binary Messages (CFG-MSG) above to see TCXO drift and clock accuracy.";
+        "Receiving TIM-TP (02:00) only — NAV-CLOCK (01:11) is not arriving. Enable NAV-CLOCK in Binary Messages (CFG-MSG) to see TCXO drift and clock accuracy.";
       elements.timingWarning.hidden = !shouldWarn;
       return;
     }
@@ -1248,7 +1269,7 @@
       elements.timingStreamState.textContent = shouldWarn ? "CASIC off" : "Listening";
       elements.timingStreamState.className = shouldWarn ? "result fail" : "result neutral";
       elements.timingWarning.textContent =
-        "CASIC binary stream is not arriving. Enable Binary Output in Binary & NMEA Port (CFG-PRT) and enable NAV-CLOCK (01:11) + TIM-TP (02:00) in Binary Messages (CFG-MSG) above to receive these diagnostics.";
+        "CASIC binary stream is not arriving. Enable Binary Output in Binary & NMEA Port (CFG-PRT) and enable NAV-CLOCK (01:11) + TIM-TP (02:00) in Binary Messages (CFG-MSG) to receive these diagnostics.";
       elements.timingWarning.hidden = !shouldWarn;
       return;
     }
@@ -1257,7 +1278,7 @@
     elements.timingStreamState.textContent = shouldWarn ? "No data" : "Listening";
     elements.timingStreamState.className = "result neutral";
     elements.timingWarning.textContent =
-      "NAV-CLOCK (01:11) and TIM-TP (02:00) are not arriving. Enable both messages in Binary Messages (CFG-MSG) above to receive TCXO drift, clock accuracy, and 1PPS quantization error.";
+      "NAV-CLOCK (01:11) and TIM-TP (02:00) are not arriving. Enable both messages in Binary Messages (CFG-MSG) to receive TCXO drift, clock accuracy, and 1PPS quantization error.";
     elements.timingWarning.hidden = !shouldWarn;
   }
 
@@ -1294,7 +1315,7 @@
     }
     state.clearFlashArmed = false;
     if (elements.clearFlashBtn) {
-      elements.clearFlashBtn.textContent = "Clear Flash (06:05)";
+      elements.clearFlashBtn.textContent = "Clear Flash (CFG-CFG)";
     }
   }
 
@@ -1316,7 +1337,7 @@
     }
     state.cfgFactoryArmed = false;
     if (elements.cfgResetFactoryBtn) {
-      elements.cfgResetFactoryBtn.textContent = "Factory (06:02)";
+      elements.cfgResetFactoryBtn.textContent = "Factory Reset";
     }
   }
 
@@ -1621,20 +1642,80 @@
     );
   });
 
-  async function applyPrt(protoMask, baudRate, label) {
+  function formatHex16(val) {
+    return `0x${(Number(val) & 0xffff).toString(16).toUpperCase().padStart(4, "0")}`;
+  }
+
+  function readPrtAdvForm() {
+    const portId = Number(elements.prtAdvPortId?.value ?? 0);
+    const dataBits = Number(elements.prtAdvDataBits?.value ?? 8);
+    const parity = String(elements.prtAdvParity?.value || "N");
+    const stopBits = String(elements.prtAdvStopBits?.value || "1");
+    const baseMode =
+      (portId !== 0xff ? state.cfgPrts[portId]?.mode : state.cfgPrt?.mode) ??
+      state.cfgPrt?.mode ??
+      0x08c0;
+    const mode = C.encodeUartMode({ dataBits, parity, stopBits }, baseMode);
+    const decoded = C.decodeUartMode(mode);
+    return { portId, dataBits, parity, stopBits, mode, label: decoded.label };
+  }
+
+  function updatePrtAdvPreview() {
+    if (!elements.prtAdvModePreview) return;
+    const { portId, mode, label } = readPrtAdvForm();
+    elements.prtAdvModePreview.textContent = `${label} · ${formatHex16(mode)}`;
+    if (elements.prtAdvCachedInfo) {
+      const cached = portId === 0xff ? state.cfgPrt : state.cfgPrts[portId];
+      if (cached) {
+        const uartLabel = cached.uartMode || C.decodeUartMode(cached.mode).label;
+        elements.prtAdvCachedInfo.textContent =
+          `Polled Port ${cached.portId}: ${cached.baudRate} bps, ${uartLabel} (${formatHex16(cached.mode)}), mask 0x${S.hexByte(cached.protoMask)}`;
+      } else {
+        const portLabel = portId === 0xff ? "Current (0xFF)" : `Port ${portId}`;
+        elements.prtAdvCachedInfo.textContent =
+          `${portLabel} not polled yet · uses protocol mask & baud from CFG-PRT card`;
+      }
+    }
+  }
+
+  function syncPrtAdvFromPort(portObj) {
+    const src = portObj || state.cfgPrt;
+    if (src) {
+      if (elements.prtAdvPortId) {
+        setSelectValue(elements.prtAdvPortId, src.portId, "Port");
+      }
+      const uart = C.decodeUartMode(src.mode ?? 0x08c0);
+      if (elements.prtAdvDataBits) setSelectValue(elements.prtAdvDataBits, uart.dataBits, "bits");
+      if (elements.prtAdvParity && ["N", "E", "O"].includes(uart.parity)) {
+        elements.prtAdvParity.value = uart.parity;
+      }
+      if (elements.prtAdvStopBits && ["1", "1.5", "2"].includes(uart.stopBits)) {
+        elements.prtAdvStopBits.value = uart.stopBits;
+      }
+    }
+    updatePrtAdvPreview();
+  }
+
+  function syncPrtAdvDialogFromState() {
+    syncPrtAdvFromPort(state.cfgPrt);
+  }
+
+  async function applyPrt(protoMask, baudRate, label, overrides) {
     if (!isConnected()) {
       return;
     }
-    const op = beginOperation("prt");
+    const cardKey = overrides?.cardKey || "prt";
+    const op = beginOperation(cardKey);
     state.readingSettings = false;
     const prevBaud = state.cfgPrt?.baudRate;
-    const portId = state.cfgPrt?.portId ?? 0xff;
-    const mode = state.cfgPrt?.mode ?? 0x08c0;
+    const portId = overrides?.portId !== undefined ? Number(overrides.portId) : (state.cfgPrt?.portId ?? 0xff);
+    const mode = overrides?.mode !== undefined ? (Number(overrides.mode) & 0xffff) : (state.cfgPrt?.mode ?? 0x08c0);
+    const isPrimaryPort = portId === 0xff || portId === (state.cfgPrt?.portId ?? 0);
     const pkt = C.encodeCfgPrtSet({ portId, protoMask, mode, baudRate });
     const willBinOut = (protoMask & C.PROTO_MASK.BIN_OUT) !== 0;
 
     try {
-      if (!willBinOut) {
+      if (!willBinOut && isPrimaryPort) {
         await window.gpsdoSerialWriteBytes(pkt);
         window.terminalLogTx?.("TX-CASIC", `${label || "CFG-PRT"} (06:00)`, S.formatHexBytes(pkt));
         state.cfgPrt = {
@@ -1672,7 +1753,7 @@
         return;
       }
       if (res.acked === null) {
-        const baudChanged = Boolean(prevBaud && prevBaud !== baudRate);
+        const baudChanged = Boolean(isPrimaryPort && prevBaud && prevBaud !== baudRate);
         op.setStatus(
           "ACK timeout (06:00)",
           baudChanged ? "warn" : "fail",
@@ -1694,20 +1775,23 @@
       );
       if (!op.isCurrent()) return;
 
-      if (poll.acked === true && state.cfgPrt) {
-        const maskOk = state.cfgPrt.protoMask === protoMask;
-        const baudOk = state.cfgPrt.baudRate === baudRate;
-        if (maskOk && baudOk) {
+      const verifiedPrt = (portId !== 0xff && state.cfgPrts[portId]) ? state.cfgPrts[portId] : state.cfgPrt;
+      if (poll.acked === true && verifiedPrt) {
+        const maskOk = verifiedPrt.protoMask === protoMask;
+        const baudOk = verifiedPrt.baudRate === baudRate;
+        const modeOk = (verifiedPrt.mode & 0x3ec0) === (mode & 0x3ec0);
+        const uartLabel = verifiedPrt.uartMode || C.decodeUartMode(verifiedPrt.mode).label;
+        if (maskOk && baudOk && modeOk) {
           op.setStatus(
             "CFG-PRT verified",
             "pass",
-            `${label} · mask 0x${S.hexByte(state.cfgPrt.protoMask)} @ ${state.cfgPrt.baudRate} bps`
+            `Port ${verifiedPrt.portId} · ${uartLabel} (${formatHex16(verifiedPrt.mode)}) · mask 0x${S.hexByte(verifiedPrt.protoMask)} @ ${verifiedPrt.baudRate} bps`
           );
         } else {
           op.setStatus(
             "CFG-PRT partial",
             "warn",
-            `Requested mask 0x${S.hexByte(protoMask)} @ ${baudRate}; module reports 0x${S.hexByte(state.cfgPrt.protoMask)} @ ${state.cfgPrt.baudRate} bps`
+            `Requested Port ${portId} ${C.decodeUartMode(mode).label} mask 0x${S.hexByte(protoMask)} @ ${baudRate}; module reports Port ${verifiedPrt.portId} ${uartLabel} mask 0x${S.hexByte(verifiedPrt.protoMask)} @ ${verifiedPrt.baudRate} bps`
           );
         }
       } else {
@@ -1720,13 +1804,18 @@
     }
   }
 
-  elements.applyPrtBtn.addEventListener("click", async () => {
+  function readMainPrtMaskAndBaud() {
     const mask =
       (elements.binIn.checked ? C.PROTO_MASK.BIN_IN : 0) |
       (elements.textIn.checked ? C.PROTO_MASK.TEXT_IN : 0) |
       (elements.binOut.checked ? C.PROTO_MASK.BIN_OUT : 0) |
       (elements.textOut.checked ? C.PROTO_MASK.TEXT_OUT : 0);
     const baudRate = Number(elements.portBaudSelect.value) || 9600;
+    return { mask, baudRate };
+  }
+
+  elements.applyPrtBtn.addEventListener("click", async () => {
+    const { mask, baudRate } = readMainPrtMaskAndBaud();
     await applyPrt(mask, baudRate, `CFG-PRT mask=0x${S.hexByte(mask)} @ ${baudRate}`);
   });
 
@@ -1755,6 +1844,63 @@
       C.PROTO_MASK.BIN_IN | C.PROTO_MASK.TEXT_IN | C.PROTO_MASK.TEXT_OUT,
       baudRate,
       "Disable CASIC Binary Output (NMEA only)"
+    );
+  });
+
+  elements.openPrtAdvBtn?.addEventListener("click", () => {
+    syncPrtAdvDialogFromState();
+    if (elements.prtAdvDialog && !elements.prtAdvDialog.open) {
+      elements.prtAdvDialog.showModal();
+    }
+  });
+
+  elements.closePrtAdvBtn?.addEventListener("click", () => {
+    elements.prtAdvDialog?.close();
+  });
+
+  elements.prtAdvDialog?.addEventListener("click", (event) => {
+    if (event.target === elements.prtAdvDialog) {
+      elements.prtAdvDialog.close();
+    }
+  });
+
+  elements.prtAdvPortId?.addEventListener("change", () => {
+    const portId = Number(elements.prtAdvPortId.value);
+    const cached = portId === 0xff ? state.cfgPrt : state.cfgPrts[portId];
+    if (cached) {
+      const uart = C.decodeUartMode(cached.mode ?? 0x08c0);
+      if (elements.prtAdvDataBits) setSelectValue(elements.prtAdvDataBits, uart.dataBits, "bits");
+      if (elements.prtAdvParity && ["N", "E", "O"].includes(uart.parity)) {
+        elements.prtAdvParity.value = uart.parity;
+      }
+      if (elements.prtAdvStopBits && ["1", "1.5", "2"].includes(uart.stopBits)) {
+        elements.prtAdvStopBits.value = uart.stopBits;
+      }
+    }
+    updatePrtAdvPreview();
+  });
+
+  [elements.prtAdvDataBits, elements.prtAdvParity, elements.prtAdvStopBits].forEach((el) => {
+    el?.addEventListener("change", updatePrtAdvPreview);
+  });
+
+  elements.resetPrtAdvDefaultBtn?.addEventListener("click", () => {
+    if (elements.prtAdvPortId) elements.prtAdvPortId.value = "0";
+    if (elements.prtAdvDataBits) elements.prtAdvDataBits.value = "8";
+    if (elements.prtAdvParity) elements.prtAdvParity.value = "N";
+    if (elements.prtAdvStopBits) elements.prtAdvStopBits.value = "1";
+    updatePrtAdvPreview();
+  });
+
+  elements.applyPrtAdvBtn?.addEventListener("click", async () => {
+    const { mask, baudRate } = readMainPrtMaskAndBaud();
+    const { portId, mode, label: uartLabel } = readPrtAdvForm();
+    const portTag = portId === 0xff ? "0xFF" : String(portId);
+    await applyPrt(
+      mask,
+      baudRate,
+      `CFG-PRT P${portTag} ${uartLabel} (${formatHex16(mode)}) @ ${baudRate}`,
+      { portId, mode, cardKey: "prtAdv" }
     );
   });
 
@@ -2074,6 +2220,12 @@
     return Math.max(min, Math.min(max, n));
   }
 
+  function clampFloat(raw, min, max, fallback) {
+    const n = Number(raw);
+    if (raw === "" || !Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
   elements.applyNavxBtn.addEventListener("click", async () => {
     const navSystem =
       (elements.sysGps.checked ? C.NAV_SYSTEM.GPS : 0) |
@@ -2088,12 +2240,16 @@
     const minElev = clampInt(elements.minElev.value, -10, 60, 5);
     const iniFix3D = Number(elements.iniFix3d?.value || 0) ? 1 : 0;
     const drLimit = clampInt(elements.drLimit?.value, 0, 255, 0);
+    const staticHoldTh = clampFloat(elements.staticHold?.value, 0, 50, 0);
     elements.minSvs.value = String(minSVs);
     elements.maxSvs.value = String(maxSVs);
     elements.minCno.value = String(minCNO);
     elements.minElev.value = String(minElev);
     if (elements.drLimit) {
       elements.drLimit.value = String(drLimit);
+    }
+    if (elements.staticHold) {
+      elements.staticHold.value = String(Number(staticHoldTh.toFixed(3)));
     }
 
     await applyCfgNavxAndVerify(
@@ -2106,6 +2262,7 @@
         iniFix3D,
         minElev,
         drLimit,
+        staticHoldTh,
         navSystem: navSystem || undefined
       },
       "CFG-NAVX navigation settings",
@@ -2119,10 +2276,14 @@
         if (cfg.minElev !== minElev) diffs.push(`minElev=${cfg.minElev} (req ${minElev})`);
         if (cfg.iniFix3D !== iniFix3D) diffs.push(`ini3D=${cfg.iniFix3D} (req ${iniFix3D})`);
         if (cfg.drLimit !== drLimit) diffs.push(`drLimit=${cfg.drLimit} (req ${drLimit})`);
+        if (cfg.staticHoldTh !== null && Math.abs(cfg.staticHoldTh - staticHoldTh) > 0.002) {
+          diffs.push(`hold=${Number(cfg.staticHoldTh.toFixed(3))} (req ${Number(staticHoldTh.toFixed(3))})`);
+        }
         if (diffs.length === 0) {
+          const holdText = cfg.staticHoldTh !== null ? ` · hold=${Number(cfg.staticHoldTh.toFixed(2))} m/s` : "";
           return {
             ok: true,
-            detail: `dyn=${cfg.dynModel} · fix=${cfg.fixMode} · minSV=${cfg.minSVs} · minCNO=${cfg.minCNO} dB-Hz · ini3D=${cfg.iniFix3D} · DR=${cfg.drLimit}s`
+            detail: `dyn=${cfg.dynModel} · fix=${cfg.fixMode} · minSV=${cfg.minSVs} · minCNO=${cfg.minCNO} dB-Hz · ini3D=${cfg.iniFix3D} · DR=${cfg.drLimit}s${holdText}`
           };
         }
         return {
@@ -2482,11 +2643,11 @@
       if (!isConnected()) return;
       if (!state.cfgFactoryArmed) {
         state.cfgFactoryArmed = true;
-        elements.cfgResetFactoryBtn.textContent = "Confirm (06:02)";
+        elements.cfgResetFactoryBtn.textContent = "Confirm Factory Reset";
         setCommandStatus(
           "Confirm reset",
           "warn",
-          "Click 'Confirm (06:02)' within 5s to execute binary CFG-RST (06:02) Factory Reset",
+          "Click 'Confirm Factory Reset' within 5s to execute binary CFG-RST (06:02) Factory Reset",
           "reset"
         );
         state.cfgFactoryArmTimer = window.setTimeout(() => {

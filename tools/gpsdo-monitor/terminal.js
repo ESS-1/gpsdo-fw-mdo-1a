@@ -174,7 +174,15 @@
     if (frame.protocol === "CASIC" && clsId === "06:07" && p.length >= 16) {
       const minElev = (p[11] << 24) >> 24;
       const navSys = p[13];
-      return `dyModel=${p[4]} fixMode=${p[5]} minSV=${p[6]} minCNO=${p[8]} minElev=${minElev} navSys=0x${hexByte(navSys)}`;
+      let staticHoldPart = "";
+      if (p.length >= 44) {
+        const dv = new DataView(p.buffer, p.byteOffset, p.byteLength);
+        const hold = dv.getFloat32(40, true);
+        if (Number.isFinite(hold) && hold >= 0) {
+          staticHoldPart = ` hold=${Number(hold.toFixed(2))}m/s`;
+        }
+      }
+      return `dyModel=${p[4]} fixMode=${p[5]} minSV=${p[6]} minCNO=${p[8]} minElev=${minElev} navSys=0x${hexByte(navSys)}${staticHoldPart}`;
     }
     const posValidTag = (v) => {
       const names = ["NoFix", "Ext", "Est", "Hold", "DR", "Quick", "2D", "3D", "GNSS+DR"];
