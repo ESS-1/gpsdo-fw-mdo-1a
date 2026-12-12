@@ -111,8 +111,12 @@ void ui_proc_menu_edit_enum_u8(const UIElement* element, UICommand command, int3
     void (*before_apply)(uint8_t), const char* (*value_to_string)(uint8_t));
 
 void ui_proc_menu_link(const UIElement* element, UICommand command, int32_t encoder_step, const char* label, UIScreen* screen);
+
 void ui_proc_icon_navigation_btn(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t icon_width, uint16_t icon_height,
     const uint16_t* icon, UIScreen* target_screen);
+void ui_proc_icon_navigate_back_btn(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t icon_width, uint16_t icon_height,
+    const uint16_t* icon, UIScreen* fallback_screen);
+
 void ui_proc_menu_label(const UIElement* element, UICommand command, int32_t encoder_step, const char* label);
 
 void ui_proc_menu_page_switch(const UIElement* element, UICommand command, int32_t encoder_step, const uint16_t* icon_10x15, UIScreen* page);

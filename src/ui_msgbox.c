@@ -105,7 +105,7 @@ bool ui_msgbox(const char* const message[], UI_MsgBoxType type, UI_MsgBoxButton 
     ui_msgbox_type_error = (type == UI_MsgBoxType_Error);
 
     // Show the message box
-    ui_show_screen(&ui_msgbox_screen);
+    ui_show_screen_preserve_previous(&ui_msgbox_screen);
 
     return true;
 }
@@ -120,7 +120,7 @@ static void ui_msgbox_return_to_previous_screen(UI_MsgBoxButton msgbox_result)
     ui_msgbox_handler         = NULL;
     ui_msgbox_type_error      = false;
 
-    ui_show_screen(prev_screen);
+    ui_show_screen_preserve_previous(prev_screen);
 
     if (handler) {
         handler(msgbox_result);

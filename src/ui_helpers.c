@@ -746,7 +746,21 @@ void ui_proc_menu_link(const UIElement* element, UICommand command, int32_t enco
     ui_draw_static_label(element, command, label, UI_COLOR_LINK);
 
     if (command & UICommand_Click) {
-        ui_show_screen(screen);
+        ui_show_screen_save_previous(screen);
+    }
+
+    ui_default_element_proc(element, command, encoder_step);
+}
+
+static void ui_proc_icon_navigation_btn_impl(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t icon_width, uint16_t icon_height,
+    const uint16_t* icon, UIScreen* target_screen, void (*show_screen_func)(UIScreen* screen))
+{
+    if (command & UICommand_Init) {
+        ST7735_DrawImage(element->x, element->y, icon_width, icon_height, icon);
+    }
+
+    if ((command & UICommand_Click) && target_screen != NULL) {
+        show_screen_func(target_screen);
     }
 
     ui_default_element_proc(element, command, encoder_step);
@@ -755,15 +769,15 @@ void ui_proc_menu_link(const UIElement* element, UICommand command, int32_t enco
 void ui_proc_icon_navigation_btn(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t icon_width, uint16_t icon_height,
     const uint16_t* icon, UIScreen* target_screen)
 {
-    if (command & UICommand_Init) {
-        ST7735_DrawImage(element->x, element->y, icon_width, icon_height, icon);
-    }
+    ui_proc_icon_navigation_btn_impl(element, command, encoder_step, icon_width, icon_height,
+        icon, target_screen, ui_show_screen);
+}
 
-    if ((command & UICommand_Click) && target_screen != NULL) {
-        ui_show_screen(target_screen);
-    }
-
-    ui_default_element_proc(element, command, encoder_step);
+void ui_proc_icon_navigate_back_btn(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t icon_width, uint16_t icon_height,
+    const uint16_t* icon, UIScreen* fallback_screen)
+{
+    ui_proc_icon_navigation_btn_impl(element, command, encoder_step, icon_width, icon_height,
+        icon, fallback_screen, ui_return_to_previous_screen);
 }
 
 void ui_proc_menu_label(const UIElement* element, UICommand command, int32_t encoder_step, const char* label)
@@ -777,7 +791,7 @@ void ui_proc_menu_label(const UIElement* element, UICommand command, int32_t enc
 
 void ui_proc_menu_page_switch(const UIElement* element, UICommand command, int32_t encoder_step, const uint16_t* icon_10x15, UIScreen* page)
 {
-    ui_proc_icon_navigation_btn(element, command, encoder_step, 10, 15, icon_10x15, page);
+    ui_proc_icon_navigation_btn_impl(element, command, encoder_step, 10, 15, icon_10x15, page, ui_show_screen_preserve_previous);
 }
 
 void ui_proc_menu_page_left(const UIElement* element, UICommand command, int32_t encoder_step, UIScreen* left_page)

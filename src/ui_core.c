@@ -11,6 +11,7 @@
 uint8_t ui_show_performance_timer = 0;
 
 static UIScreen* ui_current_screen         = NULL;
+static UIScreen* ui_previous_screen        = NULL;
 static UIScreen* ui_screen_to_show         = NULL;
 static bool      ui_screen_to_show_pending = false;
 
@@ -117,10 +118,32 @@ static void ui_force_set_screen(UIScreen* screen)
     ui_process_performance_timer(true);
 }
 
-void ui_show_screen(UIScreen* screen)
+static void ui_show_screen_impl(UIScreen* screen, UIScreen* previous_screen)
 {
+    ui_previous_screen = previous_screen;
     ui_screen_to_show = screen;
     ui_screen_to_show_pending = true;
+}
+
+void ui_show_screen(UIScreen* screen)
+{
+    ui_show_screen_impl(screen, NULL);
+}
+
+void ui_show_screen_save_previous(UIScreen* screen)
+{
+    ui_show_screen_impl(screen, ui_get_active_screen());
+}
+
+void ui_return_to_previous_screen(UIScreen* fallback_screen)
+{
+    UIScreen* screen = ui_previous_screen != NULL ? ui_previous_screen : fallback_screen;
+    ui_show_screen_impl(screen, NULL);
+}
+
+void ui_show_screen_preserve_previous(UIScreen* screen)
+{
+    ui_show_screen_impl(screen, ui_previous_screen);
 }
 
 void ui_run()

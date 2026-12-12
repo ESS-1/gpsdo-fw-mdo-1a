@@ -84,7 +84,7 @@ static const uint32_t ui_trend_v_scales[UI_Trend_VScale_Max + 1] = {
 //------------------------------------------------------------------------------
 // Common Elements
 //------------------------------------------------------------------------------
-static void ui_proc_back_to_main(const UIElement* element, UICommand command, int32_t encoder_step);
+static void ui_proc_back(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_monitor_vusb_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache, uint16_t value_offset);
 static void ui_proc_monitor_vusb(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache);
 static void ui_proc_monitor_vdd(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache);
@@ -166,7 +166,7 @@ static void ui_proc_device_status_warmup(const UIElement* element, UICommand com
 
 static const UIElement ui_device_status_screen_elements[] = {
     // Header
-    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main              },
+    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE, ui_proc_back                      },
     { 27, 6,  84,  10, UI_STYLE_NONE,      ui_proc_device_status_label       },
     // Content
     { 1,  20, 154, 23, UI_STYLE_NONE,      ui_proc_device_status_pll         },
@@ -222,7 +222,7 @@ static void ui_proc_main_menu_mcu_flash(const UIElement* element, UICommand comm
 // Page 1
 static const UIElement ui_main_menu_screen_elements_page1[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_main_menu_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_menu_page_left_inactive  },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of4          },
@@ -244,7 +244,7 @@ static UIScreen ui_main_menu_screen_page1 = {
 // Page 2
 static const UIElement ui_main_menu_screen_elements_page2[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_main_menu_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_main_menu_to_page1       },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of4          },
@@ -266,7 +266,7 @@ static UIScreen ui_main_menu_screen_page2 = {
 // Page 3
 static const UIElement ui_main_menu_screen_elements_page3[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main            },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                    },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_main_menu_label         },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_main_menu_to_page2_left },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_3of4         },
@@ -289,7 +289,7 @@ static UIScreen ui_main_menu_screen_page3 = {
 // Page 4
 static const UIElement ui_main_menu_screen_elements_page4[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_main_menu_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_main_menu_to_page3_left  },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_4of4          },
@@ -325,7 +325,7 @@ static void ui_proc_calibration_restore_defaults(const UIElement* element, UICom
 
 static const UIElement ui_calibration_screen_elements[] = {
     // Header
-    { 1,  1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main      },
+    { 1,  1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back              },
     { 27, 6, 84, 10, UI_STYLE_NONE,      ui_proc_calibration_label },
     // Content
     { 1,  20, 70,  11, UI_STYLE_FOCUSABLE | UI_STYLE_INPUT_CAPTURING, ui_proc_calibration_vref             },
@@ -369,7 +369,7 @@ static void ui_proc_update_fw_boot(const UIElement* element, UICommand command, 
 static void ui_proc_update_fw_qr(const UIElement* element, UICommand command, int32_t encoder_step);
 
 static const UIElement ui_update_fw_screen_elements[] = {
-    { 1,  1,  15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main    },
+    { 1,  1,  15, 16, UI_STYLE_FOCUSABLE, ui_proc_back            },
     { 1,  32, 77, 18, UI_STYLE_NONE,      ui_proc_update_fw_label },
     { 1,  68, 77, 11, UI_STYLE_FOCUSABLE, ui_proc_update_fw_boot  },
     { 80, 0,  80, 80, UI_STYLE_NONE,      ui_proc_update_fw_qr    },
@@ -450,7 +450,7 @@ static void ui_proc_gps_errors(const UIElement* element, UICommand command, int3
 // Page 1
 static const UIElement ui_gps_screen_elements_page1[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main            },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                    },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_gps_label               },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_menu_page_left_inactive },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of3         },
@@ -473,7 +473,7 @@ static UIScreen ui_gps_screen_page1 = {
 // Page 2
 static const UIElement ui_gps_screen_elements_page2[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main    },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back            },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_gps_label       },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_gps_to_page1    },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of3 },
@@ -495,7 +495,7 @@ static UIScreen ui_gps_screen_page2 = {
 // Page 3
 static const UIElement ui_gps_screen_elements_page3[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_gps_label                },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_gps_to_page2_left        },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_3of3          },
@@ -538,7 +538,7 @@ static void ui_proc_ppb_corr_fact(const UIElement* element, UICommand command, i
 // Page 1
 static const UIElement ui_ppb_screen_elements_page1[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main            },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                    },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_ppb_label               },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_menu_page_left_inactive },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of2         },
@@ -561,7 +561,7 @@ static UIScreen ui_ppb_screen_page1 = {
 // Page 2
 static const UIElement ui_ppb_screen_elements_page2[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_ppb_label                },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_ppb_to_page1             },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of2          },
@@ -603,7 +603,7 @@ static void ui_proc_pps_sync_threshold(const UIElement* element, UICommand comma
 // Page 1
 static const UIElement ui_pps_screen_elements_page1[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main            },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                    },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_pps_label               },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_menu_page_left_inactive },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of2         },
@@ -625,7 +625,7 @@ static UIScreen ui_pps_screen_page1 = {
 // Page 2
 static const UIElement ui_pps_screen_elements_page2[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main             },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                     },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_pps_label                },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_pps_to_page1             },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of2          },
@@ -662,7 +662,7 @@ static void ui_proc_all_settings_to_page5(const UIElement* element, UICommand co
 // Page 1
 static const UIElement ui_all_settings_screen_elements_page1[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main                },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                        },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_all_settings_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_menu_page_left_inactive     },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of5             },
@@ -685,7 +685,7 @@ static UIScreen ui_all_settings_screen_page1 = {
 // Page 2
 static const UIElement ui_all_settings_screen_elements_page2[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main                },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                        },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_all_settings_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_all_settings_to_page1       },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of5             },
@@ -708,7 +708,7 @@ static UIScreen ui_all_settings_screen_page2 = {
 // Page 3
 static const UIElement ui_all_settings_screen_elements_page3[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main                },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                        },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_all_settings_label          },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_all_settings_to_page2_left  },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_3of5             },
@@ -730,7 +730,7 @@ static UIScreen ui_all_settings_screen_page3 = {
 // Page 4
 static const UIElement ui_all_settings_screen_elements_page4[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main               },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                       },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_all_settings_label         },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_all_settings_to_page3_left },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_4of5            },
@@ -755,7 +755,7 @@ static UIScreen ui_all_settings_screen_page4 = {
 // Page 5
 static const UIElement ui_all_settings_screen_elements_page5[] = {
     // Header
-    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back_to_main               },
+    { 1,   1, 15, 16, UI_STYLE_FOCUSABLE, ui_proc_back                       },
     { 27,  6, 84, 10, UI_STYLE_NONE,      ui_proc_all_settings_label         },
     { 116, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_all_settings_to_page4_left },
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_5of5            },
@@ -791,7 +791,7 @@ static void ui_proc_debug_pwm_edt_1000(const UIElement* element, UICommand comma
 
 static const UIElement ui_debug_screen_elements[] = {
     // Header
-    { 1,   1,  15,  16, UI_STYLE_FOCUSABLE,                            ui_proc_back_to_main       },
+    { 1,   1,  15,  16, UI_STYLE_FOCUSABLE,                            ui_proc_back               },
     { 27,  6,  84,  10, UI_STYLE_NONE,                                 ui_proc_debug_label        },
     // Content
     { 1,   20, 154, 11, UI_STYLE_FOCUSABLE,                            ui_proc_debug_perf_timer   },
@@ -815,9 +815,9 @@ static UIScreen ui_debug_screen = {
 //------------------------------------------------------------------------------
 // Common Elements
 //------------------------------------------------------------------------------
-static void ui_proc_back_to_main(const UIElement* element, UICommand command, int32_t encoder_step)
+static void ui_proc_back(const UIElement* element, UICommand command, int32_t encoder_step)
 {
-    ui_proc_icon_navigation_btn(element, command, encoder_step, 15, 16, icon_back_15x16, &ui_main_screen);
+    ui_proc_icon_navigate_back_btn(element, command, encoder_step, 15, 16, icon_back_15x16, &ui_main_screen);
 }
 
 static void ui_proc_monitor_vusb_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache, uint16_t value_offset)
@@ -2233,6 +2233,10 @@ static void ui_proc_main_menu_lcd_gamma_test(const UIElement* element, UICommand
 
 static void ui_proc_main_menu_all_settings(const UIElement* element, UICommand command, int32_t encoder_step)
 {
+    // The 'All Settings' menu contains submenus. Since we save only one level of screen history,
+    // the UI will return to the main screen instead of the main menu if you open an 'All Settings'
+    // submenu and navigate back twice.
+    // This is a known limitation.
     ui_proc_menu_link(element, command, encoder_step, "> All Settings...", &ui_all_settings_screen_page1);
 }
 
@@ -2540,7 +2544,7 @@ static void ui_proc_world_map(const UIElement* element, UICommand command, int32
     }
 
     if (command & UICommand_Click) {
-        ui_show_screen(&ui_main_screen);
+        ui_return_to_previous_screen(&ui_main_screen);
     }
 
     ui_default_element_proc(element, command, encoder_step);
@@ -2612,7 +2616,7 @@ static void ui_proc_lcd_adjust_vcom_back(const UIElement* element, UICommand com
     ui_draw_static_label(element, command, "<", UI_COLOR_VCOM_LIGHT);
 
     if (command & UICommand_Click) {
-        ui_show_screen(&ui_main_screen);
+        ui_return_to_previous_screen(&ui_main_screen);
     }
 
     ui_default_element_proc(element, command, encoder_step);
@@ -2696,7 +2700,7 @@ static void ui_proc_lcd_gamma_test_pattern(const UIElement* element, UICommand c
     }
 
     if (command & UICommand_Click) {
-        ui_show_screen(&ui_main_screen);
+        ui_return_to_previous_screen(&ui_main_screen);
     }
 
     ui_default_element_proc(element, command, encoder_step);
