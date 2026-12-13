@@ -87,6 +87,8 @@ static const uint32_t ui_trend_v_scales[UI_Trend_VScale_Max + 1] = {
 static void ui_proc_back(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_monitor_vusb_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache, uint16_t value_offset);
 static void ui_proc_monitor_vusb(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache);
+static void ui_proc_monitor_vdd_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache,
+    const char* label, uint16_t value_offset);
 static void ui_proc_monitor_vdd(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache);
 static void ui_proc_monitor_temp_flex(const UIElement* element, UICommand command, int32_t encoder_step, int16_t* ui_cache,
     const char* label, uint16_t value_offset);
@@ -154,27 +156,27 @@ UIScreen ui_main_screen = {
 //------------------------------------------------------------------------------
 // Device Status Screen Layout
 //------------------------------------------------------------------------------
-// Header
-static void ui_proc_device_status_label(const UIElement* element, UICommand command, int32_t encoder_step);
-// Page
 static void ui_proc_device_status_pll(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_device_status_vusb_mon(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_device_status_vusb_status(const UIElement* element, UICommand command, int32_t encoder_step);
+static void ui_proc_device_status_vdd_mon(const UIElement* element, UICommand command, int32_t encoder_step);
+static void ui_proc_device_status_vdd_status(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_device_status_temp_mon(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_device_status_temp_status(const UIElement* element, UICommand command, int32_t encoder_step);
 static void ui_proc_device_status_warmup(const UIElement* element, UICommand command, int32_t encoder_step);
 
 static const UIElement ui_device_status_screen_elements[] = {
     // Header
-    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE, ui_proc_back                      },
-    { 27, 6,  84,  10, UI_STYLE_NONE,      ui_proc_device_status_label       },
+    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE,                 ui_proc_back                      },
     // Content
-    { 1,  20, 154, 23, UI_STYLE_NONE,      ui_proc_device_status_pll         },
-    { 1,  44, 91,  11, UI_STYLE_NONE,      ui_proc_device_status_vusb_mon    },
-    { 99, 44, 56,  11, UI_STYLE_NONE,      ui_proc_device_status_vusb_status },
-    { 1,  56, 91,  11, UI_STYLE_NONE,      ui_proc_device_status_temp_mon    },
-    { 99, 56, 56,  11, UI_STYLE_NONE,      ui_proc_device_status_temp_status },
-    { 1,  68, 154, 11, UI_STYLE_NONE,      ui_proc_device_status_warmup      },
+    { 22, 5,  133, 23, UI_STYLE_NONE,                      ui_proc_device_status_pll         },
+    { 1,  30, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_vusb_mon    },
+    { 99, 30, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_vusb_status },
+    { 1,  42, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_vdd_mon     },
+    { 99, 42, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_vdd_status  },
+    { 1,  54, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_temp_mon    },
+    { 99, 54, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_temp_status },
+    { 1,  68, 154, 11, UI_STYLE_NONE,                      ui_proc_device_status_warmup      },
 };
 
 UIScreen ui_device_status_screen = {
@@ -250,10 +252,10 @@ static const UIElement ui_main_menu_screen_elements_page2[] = {
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of4          },
     { 149, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_main_menu_to_page3_right },
     // Content
-    { 1, 20, 154, 11, UI_STYLE_NONE,      ui_proc_main_menu_vusb      },
-    { 1, 32, 154, 11, UI_STYLE_NONE,      ui_proc_main_menu_vdd       },
-    { 1, 44, 154, 11, UI_STYLE_NONE,      ui_proc_main_menu_temp      },
-    { 1, 68, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_main_menu_calibrate },
+    { 1, 20, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_vusb      },
+    { 1, 32, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_vdd       },
+    { 1, 44, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_temp      },
+    { 1, 68, 154, 11, UI_STYLE_FOCUSABLE,                 ui_proc_main_menu_calibrate },
 };
 
 static UIScreen ui_main_menu_screen_page2 = {
@@ -831,10 +833,16 @@ static void ui_proc_monitor_vusb(const UIElement* element, UICommand command, in
     ui_proc_monitor_vusb_flex(element, command, encoder_step, ui_cache, 14);
 }
 
+static void ui_proc_monitor_vdd_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache,
+    const char* label, uint16_t value_offset)
+{
+    ui_proc_menu_readonly_custom_u16(element, command, encoder_step, label,
+        ui_cache, adc_mon_vdda_mv, value_offset, ui_format_adc_voltage_fp2i3f_u16_8char, NULL);
+}
+
 static void ui_proc_monitor_vdd(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache)
 {
-    ui_proc_menu_readonly_custom_u16(element, command, encoder_step, "Vdd (3.3V):",
-        ui_cache, adc_mon_vdda_mv, 14, ui_format_adc_voltage_fp2i3f_u16_8char, NULL);
+    ui_proc_monitor_vdd_flex(element, command, encoder_step, ui_cache, "Vdd (3.3V):", 14);
 }
 
 static void ui_proc_monitor_temp_flex(const UIElement* element, UICommand command, int32_t encoder_step, int16_t* ui_cache,
@@ -1970,11 +1978,6 @@ static void ui_proc_trend_scroll(const UIElement* element, UICommand command, in
 //------------------------------------------------------------------------------
 // Device Status Procedures
 //------------------------------------------------------------------------------
-static void ui_proc_device_status_label(const UIElement* element, UICommand command, int32_t encoder_step)
-{
-    ui_proc_menu_label(element, command, encoder_step, "Status");
-}
-
 static void ui_proc_device_status_pll(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static PllStatus ui_cache_pll_status = PllStatus_Ok;
@@ -1986,7 +1989,7 @@ static void ui_proc_device_status_pll(const UIElement* element, UICommand comman
     if (command & UICommand_Init) {
         ST7735_WriteStringNoWrap(element->x,          line1_y, 10, "PLL:", Font_7x10, UI_COLOR_MENU_LABEL, UI_COLOR_BG);
         ST7735_WriteStringNoWrap(element->x,          line2_y, 10, "1:",   Font_7x10, UI_COLOR_MENU_LABEL, UI_COLOR_BG);
-        ST7735_WriteStringNoWrap(element->x + 12 * 7, line2_y, 10, "2:",   Font_7x10, UI_COLOR_MENU_LABEL, UI_COLOR_BG);
+        ST7735_WriteStringNoWrap(element->x + 10 * 7, line2_y, 10, "2:",   Font_7x10, UI_COLOR_MENU_LABEL, UI_COLOR_BG);
     }
 
     // Draw status
@@ -1997,17 +2000,17 @@ static void ui_proc_device_status_pll(const UIElement* element, UICommand comman
         bool        err_pll_a     = (ui_cache_pll_status & PllStatus_PllA_Error);
         uint16_t    err_pll_a_clr = err_pll_a ? UI_COLOR_ERROR : UI_COLOR_SUCCESS;
         const char* err_pll_a_msg = err_pll_a
-            ? "No Lock"
-            : " Locked";
+            ? "NoLock"
+            : "Locked";
         ST7735_WriteStringNoWrap(element->x + 3 * 7, line2_y, 10, err_pll_a_msg, Font_7x10, err_pll_a_clr, UI_COLOR_BG);
 
         // Draw PLL B status
         bool        err_pll_b     = (ui_cache_pll_status & PllStatus_PllB_Error);
         uint16_t    err_pll_b_clr = err_pll_b ? UI_COLOR_ERROR : UI_COLOR_SUCCESS;
         const char* err_pll_b_msg = err_pll_b
-            ? "No Lock"
-            : " Locked";
-        ST7735_WriteStringNoWrap(element->x + 15 * 7, line2_y, 10, err_pll_b_msg, Font_7x10, err_pll_b_clr, UI_COLOR_BG);
+            ? "NoLock"
+            : "Locked";
+        ST7735_WriteStringNoWrap(element->x + 13 * 7, line2_y, 10, err_pll_b_msg, Font_7x10, err_pll_b_clr, UI_COLOR_BG);
 
         // Draw general PLL error status
         bool        err_general     = (ui_cache_pll_status & PllStatus_General_Error);
@@ -2017,7 +2020,7 @@ static void ui_proc_device_status_pll(const UIElement* element, UICommand comman
             : (err_pll_a || err_pll_b
                 ? " Loss of Lock"
                 : "    No Errors");
-        ST7735_WriteStringNoWrap(element->x + 9 * 7, line1_y, 10, err_general_msg, Font_7x10, err_general_clr, UI_COLOR_BG);
+        ST7735_WriteStringNoWrap(element->x + 6 * 7, line1_y, 10, err_general_msg, Font_7x10, err_general_clr, UI_COLOR_BG);
     }
 
     ui_default_element_proc(element, command, encoder_step);
@@ -2052,10 +2055,39 @@ static void ui_proc_device_status_vusb_status(const UIElement* element, UIComman
     ui_default_element_proc(element, command, encoder_step);
 }
 
+static void ui_proc_device_status_vdd_mon(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    static uint16_t ui_cache_adc_mon_vdd_mv = ADC_MON_VOLTAGE_NO_DATA;
+    ui_proc_monitor_vdd_flex(element, command, encoder_step, &ui_cache_adc_mon_vdd_mv, "Vdd:", 5);
+}
+
+static void ui_proc_device_status_vdd_status(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    static AdcMonStatus ui_cache_adc_mon_status = AdcMonStatus_Ok;
+
+    if ((command & UICommand_Init) || adc_mon_status != ui_cache_adc_mon_status) {
+        ui_cache_adc_mon_status = adc_mon_status;
+
+        bool vdd_low  = (ui_cache_adc_mon_status & AdcMonStatus_Vdda_Low);
+        bool vdd_high = (ui_cache_adc_mon_status & AdcMonStatus_Vdda_High);
+
+        uint16_t color = (vdd_low || vdd_high) ? UI_COLOR_ERROR : UI_COLOR_SUCCESS;
+        const char* msg = vdd_high
+            ? "High"
+            : (vdd_low
+                ? " Low"
+                : "  OK");
+
+        ST7735_WriteStringNoWrap(element->x + 4 * 7, element->y + 1, element->height - 1, msg, Font_7x10, color, UI_COLOR_BG);
+    }
+
+    ui_default_element_proc(element, command, encoder_step);
+}
+
 static void ui_proc_device_status_temp_mon(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static int16_t ui_cache_adc_mon_temp_deci_c = ADC_MON_TEMP_NO_DATA;
-    ui_proc_monitor_temp_flex(element, command, encoder_step, &ui_cache_adc_mon_temp_deci_c, "Temp", 5);
+    ui_proc_monitor_temp_flex(element, command, encoder_step, &ui_cache_adc_mon_temp_deci_c, "Temp:", 5);
 }
 
 static void ui_proc_device_status_temp_status(const UIElement* element, UICommand command, int32_t encoder_step)

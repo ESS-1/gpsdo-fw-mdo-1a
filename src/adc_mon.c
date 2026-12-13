@@ -3,7 +3,6 @@
 #include "timer.h"
 #include "eeprom.h"
 
-#define ADC_MON_MEASUREMENT_INTERVAL 350
 #define ADC_MON_CALIBRATION_INTERVAL 30000
 
 #define ADC_MAX_CODE                 4095UL // 12-bit ADC full scale
@@ -33,12 +32,21 @@ static void adc_mon_update_status(void)
 {
     AdcMonStatus new_status = AdcMonStatus_Ok;
 
+    // Check Vdda
+    if (adc_mon_vdda_mv < ADC_MON_VDDA_MIN_MV) {
+        new_status |= AdcMonStatus_Vdda_Low;
+    } else if (adc_mon_vdda_mv > ADC_MON_VDDA_MAX_MV) {
+        new_status |= AdcMonStatus_Vdda_High;
+    }
+
+    // Check Vusb
     if (adc_mon_vusb_mv < ADC_MON_VUSB_MIN_MV) {
         new_status |= AdcMonStatus_Vusb_Low;
     } else if (adc_mon_vusb_mv > ADC_MON_VUSB_MAX_MV) {
         new_status |= AdcMonStatus_Vusb_High;
     }
 
+    // Check temperature
     if (adc_mon_temp_deci_c > ADC_MON_TEMP_MAX_DECI_C) {
         new_status |= AdcMonStatus_Overheat;
     }

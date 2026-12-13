@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#define ADC_MON_MEASUREMENT_INTERVAL 350
+
 // Data constants
 #define ADC_MON_VOLTAGE_NO_DATA   0xFFFF
 #define ADC_MON_TEMP_NO_DATA      0x7FFF
@@ -24,14 +26,19 @@
 #define ADC_MON_VUSB_MIN_MV              4500 // 5V -10%
 #define ADC_MON_VUSB_MAX_MV              5500 // 5V +10%
 
+#define ADC_MON_VDDA_MIN_MV              3000 // 3.0V
+#define ADC_MON_VDDA_MAX_MV              3600 // 3.6V
+
 #define ADC_MON_TEMP_MAX_DECI_C          700  // 70 deg. C
 
 // Variable exports
 typedef enum : uint8_t {
     AdcMonStatus_Ok            = 0x00,
-    AdcMonStatus_Vusb_Low      = 0x01,
-    AdcMonStatus_Vusb_High     = 0x02,
-    AdcMonStatus_Overheat      = 0x04,
+    AdcMonStatus_Vdda_Low      = 0x01,
+    AdcMonStatus_Vdda_High     = 0x02,
+    AdcMonStatus_Vusb_Low      = 0x04,
+    AdcMonStatus_Vusb_High     = 0x08,
+    AdcMonStatus_Overheat      = 0x10,
 } AdcMonStatus;
 
 extern AdcMonStatus adc_mon_status;
