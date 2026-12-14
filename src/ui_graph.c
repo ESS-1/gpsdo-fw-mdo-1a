@@ -27,7 +27,7 @@ static void ui_graph_draw_static_elements(const UIElement* element, const GraphD
 
     // Graph min/mid/max labels
     ST7735_WriteStringNoWrap(element->x + 14, element->y + 70, 10, graph_def->label_min, Font_7x10, UI_COLOR_GRAPH_LEGEND, UI_COLOR_BG);
-    ST7735_WriteStringNoWrap(element->x + 14, element->y + 37, 10, graph_def->label_mid, Font_7x10, UI_COLOR_GRAPH_LEGEND, UI_COLOR_BG);
+    ST7735_WriteStringNoWrap(element->x + 14, element->y + 36, 10, graph_def->label_mid, Font_7x10, UI_COLOR_GRAPH_LEGEND, UI_COLOR_BG);
     ST7735_WriteStringNoWrap(element->x + 14, element->y,      10, graph_def->label_max, Font_7x10, UI_COLOR_GRAPH_LEGEND, UI_COLOR_BG);
 
     // Graph grid
