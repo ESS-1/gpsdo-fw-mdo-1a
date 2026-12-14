@@ -50,6 +50,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     src/ui_core.c
     src/ui_helpers.c
     src/ui_msgbox.c
+    src/ui_graph.c
     src/ui.c
     src/encoder.c
     src/timer.c

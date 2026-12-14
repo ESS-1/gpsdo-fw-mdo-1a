@@ -33,12 +33,17 @@
 
 // Variable exports
 typedef enum : uint8_t {
-    AdcMonStatus_Ok            = 0x00,
-    AdcMonStatus_Vdda_Low      = 0x01,
-    AdcMonStatus_Vdda_High     = 0x02,
-    AdcMonStatus_Vusb_Low      = 0x04,
-    AdcMonStatus_Vusb_High     = 0x08,
-    AdcMonStatus_Overheat      = 0x10,
+    AdcMonStatus_Ok              = 0x00,
+
+    AdcMonStatus_Vdda_Low        = 0x01,
+    AdcMonStatus_Vdda_High       = 0x02,
+    AdcMonStatus_Vdda_OutOfRange = (AdcMonStatus_Vdda_Low | AdcMonStatus_Vdda_High),
+
+    AdcMonStatus_Vusb_Low        = 0x04,
+    AdcMonStatus_Vusb_High       = 0x08,
+    AdcMonStatus_Vusb_OutOfRange = (AdcMonStatus_Vusb_Low | AdcMonStatus_Vusb_High),
+
+    AdcMonStatus_Overheat        = 0x10,
 } AdcMonStatus;
 
 extern AdcMonStatus adc_mon_status;

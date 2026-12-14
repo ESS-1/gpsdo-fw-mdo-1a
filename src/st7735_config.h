@@ -15,6 +15,9 @@ extern SPI_HandleTypeDef ST7735_SPI_PORT;
 
 #define ST7735_INIT_CMDS     (G_BOOT_DATA->display_config.init_commands)
 
+// Total GRAM gate lines for hardware scrolling
+#define ST7735_GRAM_HEIGHT 160
+
 // 160x80 with ST7735S (no color inversion), rotate left
 #define ST7735_XSTART   0
 #define ST7735_YSTART   24

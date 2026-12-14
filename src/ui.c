@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "ui_helpers.h"
 #include "ui_msgbox.h"
+#include "ui_graph.h"
 
 #include "gpsdo_main.h"
 #include "int.h"
@@ -167,16 +168,16 @@ static void ui_proc_device_status_warmup(const UIElement* element, UICommand com
 
 static const UIElement ui_device_status_screen_elements[] = {
     // Header
-    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE,                 ui_proc_back                      },
+    { 1,  1,  15,  16, UI_STYLE_FOCUSABLE, ui_proc_back                      },
     // Content
-    { 22, 5,  133, 23, UI_STYLE_NONE,                      ui_proc_device_status_pll         },
-    { 1,  30, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_vusb_mon    },
-    { 99, 30, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_vusb_status },
-    { 1,  42, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_vdd_mon     },
-    { 99, 42, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_vdd_status  },
-    { 1,  54, 91,  11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_device_status_temp_mon    },
-    { 99, 54, 56,  11, UI_STYLE_NONE,                      ui_proc_device_status_temp_status },
-    { 1,  68, 154, 11, UI_STYLE_NONE,                      ui_proc_device_status_warmup      },
+    { 22, 5,  133, 23, UI_STYLE_NONE,      ui_proc_device_status_pll         },
+    { 1,  30, 91,  11, UI_STYLE_FOCUSABLE, ui_proc_device_status_vusb_mon    },
+    { 99, 30, 56,  11, UI_STYLE_NONE,      ui_proc_device_status_vusb_status },
+    { 1,  42, 91,  11, UI_STYLE_FOCUSABLE, ui_proc_device_status_vdd_mon     },
+    { 99, 42, 56,  11, UI_STYLE_NONE,      ui_proc_device_status_vdd_status  },
+    { 1,  54, 91,  11, UI_STYLE_FOCUSABLE, ui_proc_device_status_temp_mon    },
+    { 99, 54, 56,  11, UI_STYLE_NONE,      ui_proc_device_status_temp_status },
+    { 1,  68, 154, 11, UI_STYLE_NONE,      ui_proc_device_status_warmup      },
 };
 
 UIScreen ui_device_status_screen = {
@@ -252,10 +253,10 @@ static const UIElement ui_main_menu_screen_elements_page2[] = {
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_2of4          },
     { 149, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_main_menu_to_page3_right },
     // Content
-    { 1, 20, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_vusb      },
-    { 1, 32, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_vdd       },
-    { 1, 44, 154, 11, UI_STYLE_NONE | UI_STYLE_FOCUSABLE, ui_proc_main_menu_temp      },
-    { 1, 68, 154, 11, UI_STYLE_FOCUSABLE,                 ui_proc_main_menu_calibrate },
+    { 1, 20, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_main_menu_vusb      },
+    { 1, 32, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_main_menu_vdd       },
+    { 1, 44, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_main_menu_temp      },
+    { 1, 68, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_main_menu_calibrate },
 };
 
 static UIScreen ui_main_menu_screen_page2 = {
@@ -308,6 +309,222 @@ static UIScreen ui_main_menu_screen_page4 = {
     ui_main_menu_screen_elements_page4,
     &(ui_main_menu_screen_elements_page4[2]),
     ARRAY_SIZE(ui_main_menu_screen_elements_page4),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// Vusb Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_vusb(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_vusb_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_vusb },
+};
+
+static const GraphDefinition ui_graph_vusb_definition = {
+    .min_value          = 4000,
+    .max_value          = 6000,
+    .update_interval_ms = ADC_MON_MEASUREMENT_INTERVAL,
+    .name               = "Vusb",
+    .label_min          = "4.0",
+    .label_mid          = "5.0",
+    .label_max          = "6.0",
+};
+
+UIScreen ui_graph_vusb_screen = {
+    ui_graph_vusb_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_vusb_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// Vdd Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_vdd(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_vdd_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_vdd },
+};
+
+static const GraphDefinition ui_graph_vdd_definition = {
+    .min_value          = 3000,
+    .max_value          = 3600,
+    .update_interval_ms = ADC_MON_MEASUREMENT_INTERVAL,
+    .name               = "Vdd",
+    .label_min          = "3.0",
+    .label_mid          = "3.3",
+    .label_max          = "3.6",
+};
+
+UIScreen ui_graph_vdd_screen = {
+    ui_graph_vdd_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_vdd_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// MCU Temperature Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_temp(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_temp_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_temp },
+};
+
+static const GraphDefinition ui_graph_temp_definition = {
+    .min_value          = 0,
+    .max_value          = 800,
+    .update_interval_ms = ADC_MON_MEASUREMENT_INTERVAL,
+    .name               = "Temp",
+    .label_min          = "  0",
+    .label_mid          = " 40",
+    .label_max          = " 80",
+};
+
+UIScreen ui_graph_temp_screen = {
+    ui_graph_temp_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_temp_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// Mean PPB Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_mean_ppb(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_mean_ppb_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_mean_ppb },
+};
+
+static const GraphDefinition ui_graph_mean_ppb_definition = {
+    .min_value          = -1000,
+    .max_value          = 1000,
+    .update_interval_ms = 1000,
+    .name               = "M PPB",
+    .label_min          = "-10",
+    .label_mid          = "  0",
+    .label_max          = " 10",
+};
+
+UIScreen ui_graph_mean_ppb_screen = {
+    ui_graph_mean_ppb_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_mean_ppb_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// Instant PPB Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_inst_ppb(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_inst_ppb_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_inst_ppb },
+};
+
+static const GraphDefinition ui_graph_inst_ppb_definition = {
+    .min_value          = -9000,
+    .max_value          = 9000,
+    .update_interval_ms = 1000,
+    .name               = "I PPB",
+    .label_min          = "-90",
+    .label_mid          = "  0",
+    .label_max          = " 90",
+};
+
+UIScreen ui_graph_inst_ppb_screen = {
+    ui_graph_inst_ppb_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_inst_ppb_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// MCU Frequency Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_freq(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_freq_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_freq },
+};
+
+static const GraphDefinition ui_graph_freq_definition = {
+    .min_value          = -10,
+    .max_value          = 10,
+    .update_interval_ms = 1000,
+    .name               = "Freq.",
+    .label_min          = "-10",
+    .label_mid          = "  0",
+    .label_max          = " 10",
+};
+
+UIScreen ui_graph_freq_screen = {
+    ui_graph_freq_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_freq_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// PPS Error Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_pps_err(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_pps_err_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_pps_err },
+};
+
+static const GraphDefinition ui_graph_pps_err_definition = {
+    .min_value          = -5,
+    .max_value          = 5,
+    .update_interval_ms = 1000,
+    .name               = "PPS",
+    .label_min          = " -5",
+    .label_mid          = "  0",
+    .label_max          = "  5",
+};
+
+UIScreen ui_graph_pps_err_screen = {
+    ui_graph_pps_err_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_pps_err_screen_elements),
+    false,
+};
+
+
+//------------------------------------------------------------------------------
+// PWM Correction Graph Screen Layout
+//------------------------------------------------------------------------------
+static void ui_proc_graph_pwm_corr(const UIElement* element, UICommand command, int32_t encoder_step);
+
+static const UIElement ui_graph_pwm_corr_screen_elements[] = {
+    { 0, 0, 160, 80, UI_STYLE_FOCUSABLE | UI_STYLE_NOFRAME, ui_proc_graph_pwm_corr },
+};
+
+static const GraphDefinition ui_graph_pwm_corr_definition = {
+    .min_value          = -25,
+    .max_value          = 25,
+    .update_interval_ms = 1000,
+    .name               = "Corr.",
+    .label_min          = "-25",
+    .label_mid          = "  0",
+    .label_max          = " 25",
+};
+
+UIScreen ui_graph_pwm_corr_screen = {
+    ui_graph_pwm_corr_screen_elements,
+    NULL,
+    ARRAY_SIZE(ui_graph_pwm_corr_screen_elements),
     false,
 };
 
@@ -546,11 +763,11 @@ static const UIElement ui_ppb_screen_elements_page1[] = {
     { 127, 6, 21, 10, UI_STYLE_NONE,      ui_proc_label_page_1of2         },
     { 149, 2, 10, 15, UI_STYLE_FOCUSABLE, ui_proc_ppb_to_page2            },
     // Content
-    { 1, 20, 154, 11, UI_STYLE_NONE, ui_proc_ppb_mean     },
-    { 1, 32, 154, 11, UI_STYLE_NONE, ui_proc_ppb_inst     },
-    { 1, 44, 154, 11, UI_STYLE_NONE, ui_proc_ppb_freq     },
-    { 1, 56, 154, 11, UI_STYLE_NONE, ui_proc_ppb_pps_err  },
-    { 1, 68, 154, 11, UI_STYLE_NONE, ui_proc_ppb_pwm_corr },
+    { 1, 20, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_ppb_mean     },
+    { 1, 32, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_ppb_inst     },
+    { 1, 44, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_ppb_freq     },
+    { 1, 56, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_ppb_pps_err  },
+    { 1, 68, 154, 11, UI_STYLE_FOCUSABLE, ui_proc_ppb_pwm_corr },
 };
 
 static UIScreen ui_ppb_screen_page1 = {
@@ -802,8 +1019,8 @@ static const UIElement ui_debug_screen_elements[] = {
     { 71,  45, 14,  10, UI_STYLE_FOCUSABLE | UI_STYLE_INPUT_CAPTURING, ui_proc_debug_pwm_edt_1    },
     { 92,  45, 21,  10, UI_STYLE_FOCUSABLE | UI_STYLE_INPUT_CAPTURING, ui_proc_debug_pwm_edt_50   },
     { 120, 45, 35,  10, UI_STYLE_FOCUSABLE | UI_STYLE_INPUT_CAPTURING, ui_proc_debug_pwm_edt_1000 },
-    { 1,   56, 154, 11, UI_STYLE_NONE,                                 ui_proc_ppb_mean           },
-    { 1,   68, 154, 11, UI_STYLE_NONE,                                 ui_proc_ppb_inst           },
+    { 1,   56, 154, 11, UI_STYLE_FOCUSABLE,                            ui_proc_ppb_mean           },
+    { 1,   68, 154, 11, UI_STYLE_FOCUSABLE,                            ui_proc_ppb_inst           },
 };
 
 static UIScreen ui_debug_screen = {
@@ -824,6 +1041,10 @@ static void ui_proc_back(const UIElement* element, UICommand command, int32_t en
 
 static void ui_proc_monitor_vusb_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache, uint16_t value_offset)
 {
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_vusb_screen);
+    }
+
     ui_proc_menu_readonly_custom_u16(element, command, encoder_step, "Vusb:",
         ui_cache, adc_mon_vusb_mv, value_offset, ui_format_adc_voltage_fp2i3f_u16_8char, NULL);
 }
@@ -836,6 +1057,10 @@ static void ui_proc_monitor_vusb(const UIElement* element, UICommand command, in
 static void ui_proc_monitor_vdd_flex(const UIElement* element, UICommand command, int32_t encoder_step, uint16_t* ui_cache,
     const char* label, uint16_t value_offset)
 {
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_vdd_screen);
+    }
+
     ui_proc_menu_readonly_custom_u16(element, command, encoder_step, label,
         ui_cache, adc_mon_vdda_mv, value_offset, ui_format_adc_voltage_fp2i3f_u16_8char, NULL);
 }
@@ -848,6 +1073,10 @@ static void ui_proc_monitor_vdd(const UIElement* element, UICommand command, int
 static void ui_proc_monitor_temp_flex(const UIElement* element, UICommand command, int32_t encoder_step, int16_t* ui_cache,
     const char* label, uint16_t value_offset)
 {
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_temp_screen);
+    }
+
     ui_proc_menu_readonly_custom_i16(element, command, encoder_step, label,
         ui_cache, adc_mon_temp_deci_c, value_offset, ui_format_adc_temperature_fp3i1f_i16_5char, NULL);
 
@@ -2349,6 +2578,109 @@ static void ui_proc_main_menu_mcu_flash(const UIElement* element, UICommand comm
 
 
 //------------------------------------------------------------------------------
+// Vusb Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_vusb(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int16_t value = (adc_mon_vusb_mv == ADC_MON_VOLTAGE_NO_DATA) ? UI_GRAPH_NO_DATA : (int16_t) adc_mon_vusb_mv;
+    bool    is_good = (adc_mon_status & AdcMonStatus_Vusb_OutOfRange) == 0;
+
+    ui_proc_graph(element, command, encoder_step, value, is_good, &ui_main_screen, &ui_graph_vusb_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// Vdd Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_vdd(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int16_t value = (adc_mon_vdda_mv == ADC_MON_VOLTAGE_NO_DATA) ? UI_GRAPH_NO_DATA : (int16_t) adc_mon_vdda_mv;
+    bool    is_good = (adc_mon_status & AdcMonStatus_Vdda_OutOfRange) == 0;
+
+    ui_proc_graph(element, command, encoder_step, value, is_good, &ui_main_screen, &ui_graph_vdd_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// MCU Temperature Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_temp(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int16_t value = (adc_mon_temp_deci_c == ADC_MON_TEMP_NO_DATA) ? UI_GRAPH_NO_DATA : adc_mon_temp_deci_c;
+    bool    is_good = (adc_mon_status & AdcMonStatus_Overheat) == 0;
+
+    ui_proc_graph(element, command, encoder_step, value, is_good, &ui_main_screen, &ui_graph_temp_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// Mean PPB Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_mean_ppb(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int32_t ppb_x100 = frequency_ppb_x100;
+    int16_t value = (ppb_x100 == PPB_UNSET_VALUE)
+        ? UI_GRAPH_NO_DATA
+        : (int16_t)ui_limit_i32(ppb_x100, INT16_MIN, INT16_MAX);
+
+    ui_proc_graph(element, command, encoder_step, value, true, &ui_main_screen, &ui_graph_mean_ppb_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// Instant PPB Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_inst_ppb(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int32_t inst_ppb_x100 = frequency_get_inst_ppb_x100();
+    int16_t value = (inst_ppb_x100 == PPB_UNSET_VALUE)
+        ? UI_GRAPH_NO_DATA
+        : (int16_t)ui_limit_i32(inst_ppb_x100, INT16_MIN, INT16_MAX);
+
+    ui_proc_graph(element, command, encoder_step, value, true, &ui_main_screen, &ui_graph_inst_ppb_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// MCU Frequency Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_freq(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int32_t freq_err = ppb_frequency_error;
+    int16_t value = (freq_err == PPB_UNSET_VALUE)
+        ? UI_GRAPH_NO_DATA
+        : (int16_t)ui_limit_i32(freq_err, INT16_MIN, INT16_MAX);
+
+    ui_proc_graph(element, command, encoder_step, value, true, &ui_main_screen, &ui_graph_freq_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// PPS Error Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_pps_err(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int16_t value = (int16_t)ui_limit_i32(ppb_millis, INT16_MIN, INT16_MAX);
+    bool is_good = (value == 0);
+
+    ui_proc_graph(element, command, encoder_step, value, is_good, &ui_main_screen, &ui_graph_pps_err_definition);
+}
+
+
+//------------------------------------------------------------------------------
+// PWM Correction Graph Procedures
+//------------------------------------------------------------------------------
+static void ui_proc_graph_pwm_corr(const UIElement* element, UICommand command, int32_t encoder_step)
+{
+    int16_t value = frequency_adjustment_allowed()
+        ? (int16_t)ui_limit_i32(ppb_correction, INT16_MIN, INT16_MAX)
+        : UI_GRAPH_NO_DATA;
+
+    ui_proc_graph(element, command, encoder_step, value, true, &ui_main_screen, &ui_graph_pwm_corr_definition);
+}
+
+
+//------------------------------------------------------------------------------
 // ADC Monitor Calibration Procedures
 //------------------------------------------------------------------------------
 static void ui_proc_calibration_label(const UIElement* element, UICommand command, int32_t encoder_step)
@@ -2997,6 +3329,11 @@ static void ui_format_ppb_9char_i32(char* buf, size_t buf_char_count, const void
 static void ui_proc_ppb_mean(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static int32_t ui_cache_frequency_ppb_x100 = PPB_UNSET_VALUE;
+
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_mean_ppb_screen);
+    }
+
     ui_proc_menu_readonly_custom_i32(element, command, encoder_step, "Mean PPB:",
         &ui_cache_frequency_ppb_x100, frequency_ppb_x100, 13, ui_format_ppb_9char_i32, NULL);
 }
@@ -3004,6 +3341,11 @@ static void ui_proc_ppb_mean(const UIElement* element, UICommand command, int32_
 static void ui_proc_ppb_inst(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static int32_t ui_cache_frequency_inst_ppb_x100 = PPB_UNSET_VALUE;
+
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_inst_ppb_screen);
+    }
+
     ui_proc_menu_readonly_custom_i32(element, command, encoder_step, "Inst. PPB:",
         &ui_cache_frequency_inst_ppb_x100, frequency_get_inst_ppb_x100(), 13, ui_format_ppb_9char_i32, NULL);
 }
@@ -3021,6 +3363,11 @@ static void ui_format_mcu_freq_i32(char* buf, size_t buf_char_count, const void*
 static void ui_proc_ppb_freq(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static int32_t ui_cache_ppb_frequency = 0;
+
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_freq_screen);
+    }
+
     ui_proc_menu_readonly_custom_i32(element, command, encoder_step, "Core Freq.:",
         &ui_cache_ppb_frequency, ppb_frequency, 11, ui_format_mcu_freq_i32, NULL);
 }
@@ -3028,6 +3375,11 @@ static void ui_proc_ppb_freq(const UIElement* element, UICommand command, int32_
 static void ui_proc_ppb_pps_err(const UIElement* element, UICommand command, int32_t encoder_step)
 {
     static int32_t ui_cache_ppb_millis = 0;
+
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_pps_err_screen);
+    }
+
     int32_t millis = ui_limit_i32(ppb_millis, -9999999, 9999999);
     ui_proc_menu_readonly_i32(element, command, encoder_step, "PPS Error:", &ui_cache_ppb_millis, millis, 11, "%8" PRIi32 " ms");
 }
@@ -3058,6 +3410,10 @@ static void ui_proc_ppb_pwm_corr(const UIElement* element, UICommand command, in
         }
 
         ui_menu_draw_right_aligned(element, 10, s, UI_COLOR_MENU_LABEL);
+    }
+
+    if (command & UICommand_Click) {
+        ui_show_screen_save_previous(&ui_graph_pwm_corr_screen);
     }
 
     ui_default_element_proc(element, command, encoder_step);
