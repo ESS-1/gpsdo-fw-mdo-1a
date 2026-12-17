@@ -2346,7 +2346,7 @@ static void ui_proc_device_status_warmup(const UIElement* element, UICommand com
     bool warmup_done = frequency_adjustment_allowed();
     if ((command & UICommand_Init) || warmup_done != ui_cache_warmup_done) {
         ui_cache_warmup_done = warmup_done;
-        ui_menu_draw_right_aligned(element, 4, warmup_done ? "" : "OCXO Warming Up...", UI_COLOR_MENU_LABEL);
+        ui_menu_draw_right_aligned(element, 4, warmup_done ? "" : "OCXO Warming Up...", UI_COLOR_HIGHLIGHTED_TEXT);
     }
 
     ui_default_element_proc(element, command, encoder_step);
