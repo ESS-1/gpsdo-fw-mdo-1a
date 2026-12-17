@@ -675,9 +675,6 @@ static void gps_process(char* line)
     } else {
         ++gps_invalid_frames;
     }
-
-    // Get reception time
-    last_frame_receive_time = HAL_GetTick();
 }
 
 static char gps_hex_digit(uint8_t value)
@@ -759,16 +756,18 @@ static void gps_run_pgdos(uint8_t* buf, size_t* buf_offset, size_t buf_size)
     }
 }
 
-#define GPS_BINARY_HEADER_SIZE  6u
-#define GPS_NMEA_START          ((uint8_t)'$')
-#define GPS_CASIC_SYNC1         0xBAu
-#define GPS_CASIC_SYNC2         0xCEu
-#define GPS_UBX_SYNC1           0xB5u
-#define GPS_UBX_SYNC2           0x62u
-#define GPS_CASIC_LENGTH_OFFSET 2u
-#define GPS_UBX_LENGTH_OFFSET   4u
-#define GPS_CASIC_CHECKSUM_SIZE 4u
-#define GPS_UBX_CHECKSUM_SIZE   2u
+#define GPS_BINARY_HEADER_SIZE      6u
+#define GPS_NMEA_START              ((uint8_t)'$')
+#define GPS_CASIC_SYNC1             0xBAu
+#define GPS_CASIC_SYNC2             0xCEu
+#define GPS_UBX_SYNC1               0xB5u
+#define GPS_UBX_SYNC2               0x62u
+#define GPS_ASBIN_SYNC1             0xF1u
+#define GPS_ASBIN_SYNC2             0xD9u
+#define GPS_CASIC_LENGTH_OFFSET     2u
+#define GPS_UBX_ASBIN_LENGTH_OFFSET 4u
+#define GPS_CASIC_CHECKSUM_SIZE     4u
+#define GPS_UBX_ASBIN_CHECKSUM_SIZE 2u
 
 #if GPS_BINARY_HEADER_SIZE > MAX_GPS_LINE
 #error "GPS binary header must fit in gps_line"
@@ -776,7 +775,7 @@ static void gps_run_pgdos(uint8_t* buf, size_t* buf_offset, size_t buf_size)
 
 static inline bool gps_is_message_start(uint8_t c)
 {
-    return c == GPS_NMEA_START || c == GPS_CASIC_SYNC1 || c == GPS_UBX_SYNC1;
+    return c == GPS_NMEA_START || c == GPS_CASIC_SYNC1 || c == GPS_UBX_SYNC1 || c == GPS_ASBIN_SYNC1;
 }
 
 static inline void gps_parser_start(uint8_t c)
@@ -838,15 +837,22 @@ static inline bool gps_parser_consume_byte(uint8_t c)
 
     // If we are in the middle of receiving a binary frame, check if the incoming byte is the expected second sync byte
     bool is_casic = (uint8_t)gps_line[0] == GPS_CASIC_SYNC1;
-    uint8_t expected_sync2 = is_casic ? GPS_CASIC_SYNC2 : GPS_UBX_SYNC2;
 
-    if (gps_line_len == 1u && c != expected_sync2) {
-        ++gps_invalid_frames;
-        gps_line_len = 0u;
-        if (gps_is_message_start(c)) {
-            gps_parser_start(c);
+    if (gps_line_len == 1u) {
+        uint8_t expected_sync2 = is_casic
+            ? GPS_CASIC_SYNC2
+            : (((uint8_t)gps_line[0] == GPS_UBX_SYNC1)
+                ? GPS_UBX_SYNC2
+                : GPS_ASBIN_SYNC2);
+
+        if (c != expected_sync2) {
+            ++gps_invalid_frames;
+            gps_line_len = 0u;
+            if (gps_is_message_start(c)) {
+                gps_parser_start(c);
+            }
+            return false;
         }
-        return false;
     }
 
     // Just a sanity check to make sure we don't overflow the line buffer while receiving the binary header
@@ -862,14 +868,14 @@ static inline bool gps_parser_consume_byte(uint8_t c)
         return false;
     }
 
-    uint8_t length_offset = is_casic ? GPS_CASIC_LENGTH_OFFSET : GPS_UBX_LENGTH_OFFSET;
+    uint8_t length_offset = is_casic ? GPS_CASIC_LENGTH_OFFSET : GPS_UBX_ASBIN_LENGTH_OFFSET;
     uint16_t payload_length = (uint16_t)(uint8_t)gps_line[length_offset] |
                               ((uint16_t)(uint8_t)gps_line[length_offset + 1u] << 8);
 
     if (is_casic && (payload_length & 3u) != 0u) {
         ++gps_invalid_frames;
     } else {
-        uint8_t checksum_size = is_casic ? GPS_CASIC_CHECKSUM_SIZE : GPS_UBX_CHECKSUM_SIZE;
+        uint8_t checksum_size = is_casic ? GPS_CASIC_CHECKSUM_SIZE : GPS_UBX_ASBIN_CHECKSUM_SIZE;
         gps_bin_bytes_left    = (uint32_t)payload_length + checksum_size;
     }
 
@@ -889,6 +895,8 @@ void gps_run()
     while (send_size < SEND_BUFFER_SIZE && fifo_read(&fifo_buffer_gps, &c)) {
         send_buf[send_size++] = c;
         if (gps_parser_consume_byte(c)) {
+            last_frame_receive_time = HAL_GetTick();
+
             // Try injecting a $PGDOS frame into the GPS data stream
             gps_run_pgdos(send_buf, &send_size, SEND_BUFFER_SIZE);
         }
