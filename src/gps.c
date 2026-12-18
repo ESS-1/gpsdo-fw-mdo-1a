@@ -112,10 +112,13 @@ const char* gps_model_type_to_string(uint8_t model)
             return "ATGM336H";
 
         case GPS_MODEL_NEO6M:
-            return "NEO-6M";
+            return "NEO-6/8";
 
         case GPS_MODEL_NEOM9N:
-            return "NEO-M9N";
+            return "NEO-M9";
+
+        case GPS_MODEL_ALLYSTAR:
+            return "Allystar";
 
         default:
         case GPS_MODEL_UNKNOWN:
@@ -139,59 +142,119 @@ static void gps_start_comm_rx()
 }
 
 // ATGM336H set baudrate commands
-static const char * const atgm336h_baudcommands[] = {
-    "$PCAS01,1*1D\r\n",     // 9600bps
-    "$PCAS01,2*1E\r\n",     // 19200bps
-    "$PCAS01,3*1F\r\n",     // 38400bps
-    "$PCAS01,4*18\r\n",     // 57600bps
-    "$PCAS01,5*19\r\n"      // 115200bps
+static const char* const atgm336h_baudcommands[] = {
+    "$PCAS01,1*1D\r\n", // 9600bps
+    "$PCAS01,2*1E\r\n", // 19200bps
+    "$PCAS01,3*1F\r\n", // 38400bps
+    "$PCAS01,4*18\r\n", // 57600bps
+    "$PCAS01,5*19\r\n"  // 115200bps
 };
 
-static void gps_sendcommand(const char* cmd, size_t len)
+// NEO-6M set baudrate commands (UBX-CFG-PRT, UART1, 8N1, UBX+NMEA+RTCM in, UBX+NMEA out)
+static const uint8_t neo6m_baudcommands[][28] = {
+    { 0xB5u, 0x62u, 0x06u, 0x00u, 0x14u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0xD0u, 0x08u, 0x00u, 0x00u, 0x80u, 0x25u, 0x00u, 0x00u, 0x07u, 0x00u, 0x03u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0xA2u, 0xB5u }, // 9600bps
+    { 0xB5u, 0x62u, 0x06u, 0x00u, 0x14u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0xD0u, 0x08u, 0x00u, 0x00u, 0x00u, 0x4Bu, 0x00u, 0x00u, 0x07u, 0x00u, 0x03u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x48u, 0x57u }, // 19200bps
+    { 0xB5u, 0x62u, 0x06u, 0x00u, 0x14u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0xD0u, 0x08u, 0x00u, 0x00u, 0x00u, 0x96u, 0x00u, 0x00u, 0x07u, 0x00u, 0x03u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x93u, 0x90u }, // 38400bps
+    { 0xB5u, 0x62u, 0x06u, 0x00u, 0x14u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0xD0u, 0x08u, 0x00u, 0x00u, 0x00u, 0xE1u, 0x00u, 0x00u, 0x07u, 0x00u, 0x03u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0xDEu, 0xC9u }, // 57600bps
+    { 0xB5u, 0x62u, 0x06u, 0x00u, 0x14u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0xD0u, 0x08u, 0x00u, 0x00u, 0x00u, 0xC2u, 0x01u, 0x00u, 0x07u, 0x00u, 0x03u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0xC0u, 0x7Eu }, // 115200bps
+};
+
+// NEO-M9N set baudrate commands (UBX-CFG-VALSET, CFG-UART1-BAUDRATE, RAM | BBR)
+static const uint8_t neom9n_baudcommands[][20] = {
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x80u, 0x25u, 0x00u, 0x00u, 0xD7u, 0xE2u }, // 9600bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0x4Bu, 0x00u, 0x00u, 0x7Du, 0x54u }, // 19200bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0x96u, 0x00u, 0x00u, 0xC8u, 0x35u }, // 38400bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0xE1u, 0x00u, 0x00u, 0x13u, 0x16u }, // 57600bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0xC2u, 0x01u, 0x00u, 0xF5u, 0xBBu }, // 115200bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0x84u, 0x03u, 0x00u, 0xB9u, 0x05u }, // 230400bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0x08u, 0x07u, 0x00u, 0x41u, 0x99u }, // 460800bps
+    { 0xB5u, 0x62u, 0x06u, 0x8Au, 0x0Cu, 0x00u, 0x00u, 0x03u, 0x00u, 0x00u, 0x01u, 0x00u, 0x52u, 0x40u, 0x00u, 0x10u, 0x0Eu, 0x00u, 0x50u, 0xBFu }, // 921600bps
+};
+
+// Allystar set baudrate commands (CFG-PRT, UART0)
+static const uint8_t allystar_baudcommands[][16] = {
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x80u, 0x25u, 0x00u, 0x00u, 0xB3u, 0x07u }, // 9600bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x4Bu, 0x00u, 0x00u, 0x59u, 0x79u }, // 19200bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x96u, 0x00u, 0x00u, 0xA4u, 0x5Au }, // 38400bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0xE1u, 0x00u, 0x00u, 0xEFu, 0x3Bu }, // 57600bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0xC2u, 0x01u, 0x00u, 0xD1u, 0xE0u }, // 115200bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x84u, 0x03u, 0x00u, 0x95u, 0x2Au }, // 230400bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x08u, 0x07u, 0x00u, 0x1Du, 0xBEu }, // 460800bps
+    { 0xF1u, 0xD9u, 0x06u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x10u, 0x0Eu, 0x00u, 0x2Cu, 0xE4u }, // 921600bps
+};
+
+static void gps_sendcommand(const uint8_t* cmd, size_t len)
 {
     while (huart3.gState != HAL_UART_STATE_READY);
-    HAL_UART_Transmit_DMA(&huart3, (const uint8_t*)cmd, len);
+    HAL_UART_Transmit_DMA(&huart3, cmd, len);
     // Wait for transfer completed
     while (huart3.gState != HAL_UART_STATE_READY);
 }
 
+static int gps_baudrate_index(uint32_t baudrate)
+{
+    switch (baudrate) {
+        case 9600:   return 0;
+        case 19200:  return 1;
+        case 38400:  return 2;
+        case 57600:  return 3;
+        case 115200: return 4;
+        case 230400: return 5;
+        case 460800: return 6;
+        case 921600: return 7;
+        default:     return -1;
+    }
+}
+
 static int gps_change_module_baudrate(uint32_t baudrate)
 {
-    const char* command = NULL;
-    switch(ee_storage.gps_model)
+    int idx = gps_baudrate_index(baudrate);
+    const uint8_t* command = NULL;
+    size_t len = 0;
+
+    switch (ee_storage.gps_model)
     {
         case GPS_MODEL_ATGM336H:
-            switch (baudrate) {
-                case 9600:
-                    command = atgm336h_baudcommands[0];
-                    break;
-                case 19200:
-                    command = atgm336h_baudcommands[1];
-                    break;
-                case 38400:
-                    command = atgm336h_baudcommands[2];
-                    break;
-                case 57600:
-                    command = atgm336h_baudcommands[3];
-                    break;
-                case 115200:
-                    command = atgm336h_baudcommands[4];
-                    break;
-                default:
-                    return -1;  // error
+            if (idx < 0 || idx >= (int)ARRAY_SIZE(atgm336h_baudcommands)) {
+                return -1;
             }
+            command = (const uint8_t*)atgm336h_baudcommands[idx];
+            len     = strlen(atgm336h_baudcommands[idx]);
             break;
+
         case GPS_MODEL_NEO6M:
-            // TODO
+            if (idx < 0 || idx >= (int)ARRAY_SIZE(neo6m_baudcommands)) {
+                return -1;
+            }
+            command = neo6m_baudcommands[idx];
+            len     = sizeof(neo6m_baudcommands[idx]);
+            break;
+
         case GPS_MODEL_NEOM9N:
-            // TODO
+            if (idx < 0 || idx >= (int)ARRAY_SIZE(neom9n_baudcommands)) {
+                return -1;
+            }
+            command = neom9n_baudcommands[idx];
+            len     = sizeof(neom9n_baudcommands[idx]);
+            break;
+
+        case GPS_MODEL_ALLYSTAR:
+            if (idx < 0 || idx >= (int)ARRAY_SIZE(allystar_baudcommands)) {
+                return -1;
+            }
+            command = allystar_baudcommands[idx];
+            len     = sizeof(allystar_baudcommands[idx]);
+            break;
+
         case GPS_MODEL_UNKNOWN:
+        default:
             break;
     }
 
-    size_t len;
     if (command != NULL) {
-        len = strlen(command);
+        // Stop RX before changing module baud rate so incoming bytes at the new rate
+        // during the switch delay do not trigger UART framing/noise error aborts.
+        HAL_UART_AbortReceive(&huart3);
         gps_sendcommand(command, len);
         // Wait for the GPS module to process the baud rate change command
         // and allow the physical RX/TX lines to stabilize (critical for STM32 clones)
@@ -239,6 +302,27 @@ static void gps_reconfigure_gps_uart(uint32_t baudrate)
     gps_first_gps_uart_rx = true;
     gps_reset_parser();
     gps_start_gps_rx();
+}
+
+uint32_t gps_get_module_max_baudrate(uint8_t model)
+{
+    switch (model) {
+    case GPS_MODEL_ATGM336H:
+        return 115200;
+
+    case GPS_MODEL_NEO6M:
+        return 115200;
+
+    case GPS_MODEL_NEOM9N:
+        return 921600;
+
+    case GPS_MODEL_ALLYSTAR:
+        return 921600;
+
+    default:
+    case GPS_MODEL_UNKNOWN:
+        return 921600;
+    }
 }
 
 void gps_setbaudrate(uint32_t baudrate)

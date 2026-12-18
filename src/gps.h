@@ -51,6 +51,7 @@ typedef enum {
     GPS_MODEL_ATGM336H,
     GPS_MODEL_NEO6M,
     GPS_MODEL_NEOM9N,
+    GPS_MODEL_ALLYSTAR,
     GPS_MODEL_UNKNOWN,
 
     GPS_MODEL_MAX = GPS_MODEL_UNKNOWN
@@ -70,6 +71,7 @@ extern volatile uint32_t gps_fifo_overflow_comm;
 
 const char* gps_model_type_to_string(uint8_t model);
 
+uint32_t gps_get_module_max_baudrate(uint8_t model);
 void gps_setbaudrate(uint32_t baudrate);
 void gps_reset_uart();
 

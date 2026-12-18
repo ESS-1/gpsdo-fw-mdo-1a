@@ -3199,8 +3199,9 @@ static void ui_proc_gps_map(const UIElement* element, UICommand command, int32_t
 
 static void ui_apply_gps_module_model(uint8_t model)
 {
-    if ((model == GPS_MODEL_ATGM336H) && (ee_storage.gps_baudrate > 115200)) {
-        ee_storage.gps_baudrate = 115200;
+    uint32_t max_baudrate = gps_get_module_max_baudrate(model);
+    if (ee_storage.gps_baudrate > max_baudrate) {
+        ee_storage.gps_baudrate = max_baudrate;
         gps_setbaudrate(ee_storage.gps_baudrate);
     }
 }
@@ -3240,8 +3241,9 @@ static void ui_change_baudrate(uint32_t* baudrate, int32_t step)
         else if (b > 9600)   b = 9600;
     }
 
-    if ((ee_storage.gps_model == GPS_MODEL_ATGM336H) && b > 115200) {
-        b = 115200;
+    uint32_t max_baudrate = gps_get_module_max_baudrate(ee_storage.gps_model);
+    if (b > max_baudrate) {
+        b = max_baudrate;
     }
 
     *baudrate = b;
