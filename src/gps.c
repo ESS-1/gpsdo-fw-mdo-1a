@@ -112,7 +112,7 @@ const char* gps_model_type_to_string(uint8_t model)
             return "ATGM336H";
 
         case GPS_MODEL_NEO6M:
-            return "NEO-6/8";
+            return "NEO-6..8";
 
         case GPS_MODEL_NEOM9N:
             return "NEO-M9";
