@@ -4,7 +4,7 @@ This is a firmware for the Micro-DO GPSDO.
 
 ### Usage
 
-Power on the device with the GPS antenna connected. Wait for the PPB value to approach zero; this can take quite a while. When it stabilizes near zero, the GPSDO is considered locked (padlock icon), and it automatically applies the current PWM value to the settings.
+Power on the device with the GPS antenna connected. Wait for the PPB value to approach zero; this can take quite a while. When it stabilizes near zero, the GPSDO is considered locked, and it automatically applies the current PWM value to the settings.
 
 This PWM value will then be used on the next boot as a startup value.
 
@@ -12,7 +12,7 @@ The current PWM value can also be manually applied to the settings by going to t
 
 ### Menu system
 
-This firmware has a 2 level menu system. Moving from one menu item to another is done by turning the rotary encoder, and entering a given menu (when applicable) is done by pressing the encoder.
+Moving from one menu item to another is done by turning the rotary encoder, and entering a given menu (when applicable) is done by pressing the encoder.
 
 Here is the menu tree:
 - `Main Screen`: displays the number of detected satellites, the PPB value and the current time read from GPS frame
@@ -82,49 +82,29 @@ Here is the menu tree:
 - `Version Screen`: shows the current firmware version
 
 #### Main screen
-![Main Screen](./doc/main-screen.jpg)
 The top-left corner of the `Main Screen` contains an indicator for PPS pulses. Next to it is the current number of satellites used by the GPS module. To its right is the current measured PPB error.
 Bottom line is the current UTC time from GPS module.
 
 #### Trend screen
-![Trend Screen](./doc/trend-screen.jpg)
 The top-left corner of the `Trend Screen` contains an indicator for PPS pulses (using default characters from the LCD driver; custom characters are used for the graphical trend display).
 Next to that is the current number of satellites used by the GPS module. To the right of that is the current measured PPB error.
 Bottom line is a graphical representation of the PPB trend over time.
 
 Trend menu gives access to trend navigation, and scale settings:
-![Trend Menu](./doc/trend-menu.png)
 
 #### GPSDO Lock
 The GPSDO is considered locked when the mean PPB value (running average over 128 seconds) exceeds the `PPB Lock Threshold` setting in the `PPB` menu.
 
-The GPSDO locked status can be monitored with the padlock icon on the main screen:
-![GPSDO Lock](./doc/gpsdo-lock.png)
-
 ### Flashing the firmware
 
-To flash this firmware in your GPSDO, you will need:
-- A [ST-Link V2 dongle](./doc/st-link-v2.png)
-- The [STM32CubeProgrammer software](https://www.st.com/en/development-tools/stm32cubeprog.html).
+Connect the GPSDO to a USB port while holding down the encoder. The device will enter UF2 firmware update mode and appear as a USB drive. Copy the new firmware UF2 file to the drive to complete the update.
 
-First, open the device to access the Bluepill board inside.
-
-To do so, you only need to remove the 4 screws at the top left and right sides of the front and back panels of your GPSDO:
-![Open Case](./doc/open-case.jpg)
-
-You now have access to the Bluepill board. You can connect to its programming interface using test clips, or bend the four pins upward to attach Dupont wires:
-![Bend pins](./doc/st-link-connection.jpg)
-
-You can now launch the [STM32CubeProgrammer software](https://www.st.com/en/development-tools/stm32cubeprog.html), click `Connect`, then click `Open File`. Select the firmware `.bin` file downloaded from the [Releases section](./../../releases), then click `Download` in STM32CubeProgrammer:
-![STM32CubeProgrammer](./doc/stm32-cube-programmer.png)
-
-For video instructions, you can check [Tony Albus's BH3SAP GPSDO review at 7'20''](https://www.youtube.com/watch?v=FxD5QzaOiZ4&t=440s): 
-[![Tony Albus's BH3SAP GPSDO review](https://img.youtube.com/vi/FxD5QzaOiZ4/0.jpg)](https://www.youtube.com/watch?v=FxD5QzaOiZ4&t=440s)
+If the device has only the bootloader installed, or if the application firmware is corrupted, it will automatically enter bootloader mode.
 
 ### Troubleshooting
 
 #### No time on the display
-If the current time is not displayed on the main screen, it most likely is because the UART communication between the bluepill board and the GPS module is broken.
+If the current time is not displayed on the main screen, it most likely is because the UART communication between the Bluepill board and the GPS module is broken.
 
 To fix that, try different baud rates in the GPS menu until communication with the GPS module is restored.
 
@@ -147,15 +127,9 @@ The dedicated `PPS` menu allows monitoring the deviation between the MCU control
   - The `Threshold` entry sets the MCU PPS output synchronization threshold (in clock cycles)
   - The `Force Sync` entry can be used to force the MCU-controlled PPS output to be synchronized with the GPS PPS output
 
-![PPS Out](./doc/pps-output.jpg)
-
 #### GPS UART Passthrough
 
-A GPS UART passthrough has been added on UART2: pins PA2 (TX) and PA3 (RX) can be used to communicate with the GPS module. This is bidirectional, so a computer can communicate with the GPS or configure it using the manufacturer's software.
-
-![GPS Passthrough](./doc/gps-passthrough.jpg)
-
-You can route these two pins and ground to an external header on the back of the device, then plug in a serial-to-USB converter when needed.
+GPS UART passthrough is available through USB CDC. This bidirectional connection lets a computer communicate with the GPS module using [GPSDO Monitor](#gpsdo-monitor) or configure it with the GPS module manufacturer's software.
 
 #### GPS Lock and GPSDO Lock Outputs
 
@@ -163,19 +137,22 @@ Pins `PA0` and `PA1` can be used to drive LEDs showing GPS Lock and GPSDO Lock s
 
 `PA0` will be pulled low as soon as the GPS module is locked and `PA1` will be pulled low when PPB mean value goes above the set threshold.
 
+### GPSDO Monitor
+
+[GPSDO Monitor](https://github.com/ESS-1/gpsdo-monitor) is now maintained in a separate repository. You can download and run it locally, or use the [web version](https://ess-1.github.io/gpsdo-monitor/).
+
 ### Theory of operation
 
-The device is based on STM32F103CBT6 MCU. The oscillator is a Bowei OX256B-T-LU-V-10M, which can be trimmed with a DC voltage. Its output is buffered by an OPA692 and has a 51-ohm output resistor. The GPS module varies by model: some devices have an [ATGM336H](./doc/2501061039_ZHONGKEWEI-ATGM336H-5N31_C90770.pdf), while others have a u-blox Neo-6M (perhaps not authentic). Both communicate with the Bluepill through UART3 using the [NMEA protocol](./doc/NMEA_Reference_Manual-Rev2.1-Dec07.pdf). The GPS 1PPS output is a CMOS signal, so connecting a 50-ohm load to it is not recommended.
+The device is based on an STM32F103CBT6 MCU and uses an MS5351M clock generator. One of the MS5351M's three outputs is connected to the MCU's `OSC_IN`; the other two outputs are available. The Bluepill board's crystal and capacitors must be removed.
 
-* The OCXO is connected to the OSC_IN on the Bluepill board. The MCU is configured to be driven by an oscillator, so the crystal mounted on the Bluepill does nothing.
-* The PPS is connected to the CH1 input on TIM1.
-* The VCO is controlled via PWM from CH2 of TIM1. The PWM signal is sent to a couple of low pass filters, giving a DC voltage.
+The GPS module is an [ATGM336H](./doc/2501061039_ZHONGKEWEI-ATGM336H-5N31_C90770.pdf), which communicates with the Bluepill through UART3 using the [NMEA protocol](./doc/NMEA_Reference_Manual-Rev2.1-Dec07.pdf).
+
+- The PPS is connected to the CH1 input on TIM1.
+- The VCO is controlled via PWM from CH2 of TIM1. The PWM signal is sent to a low-pass filter, giving a DC voltage.
 
 The MCU's PLL increases the clock to 72 MHz, and TIM1 is then set up to count the internal 72 MHz clock, gated by the PPS pulse from the GPS module. This means it continually counts how many clock cycles pass between PPS pulses. This count is then used to adjust the VCO.
 
 The VCO is adjusted based on the error detected between two pulses. If 72,000,001 clock cycles are counted between PPS pulses, the oscillator is running slightly fast, so the firmware lowers the VCO control voltage to nudge its frequency toward 72 MHz. Because the adjustments are small and the counter is always running, the error averages out over time. If the frequency is 72,000,000.01 Hz, one extra clock cycle will be counted every 100 seconds, causing a small adjustment (the smallest possible adjustment).
-
-It's fairly slow to reach a steady state, and it can probably easily be sped up with a better algorithm.
 
 The displayed PPB error is a long-running average. It counts the number of clock ticks over 128 seconds and compares it with the expected value (`128 * SYSCLK`).
 
@@ -183,20 +160,32 @@ The displayed PPB error is a long-running average. It counts the number of clock
 
 #### Linux / OSX
 
-Clone the repository, update the submodules, and configure the project with CMake (or just download a release). You should not need any other dependencies than `arm-none-eabi-gcc`. The Bluepill can be flashed in multiple ways; consult the Bluepill documentation for details. An OpenOCD configuration for connecting to the device via SWD using a J-Link adapter is included.
+Install the build dependencies: `git`, CMake, Ninja, Python, `arm-none-eabi-gcc`, and `arm-none-eabi-binutils`. Clone the repository with its submodules, then configure and build with the `MinSizeRel` preset:
+
+```sh
+git clone --recurse-submodules https://github.com/ESS-1/gpsdo-fw-mdo-1a.git
+cd gpsdo-fw-mdo-1a
+cmake --preset MinSizeRel
+cmake --build --preset MinSizeRel
+```
+
+The Bluepill can be flashed in multiple ways; consult the Bluepill documentation for details. An OpenOCD configuration for connecting to the device via SWD using a J-Link adapter is included.
 
 #### Windows
 
-Developing and building on Windows can be done with Visual Studio Code and MSYS2:
-* [Download and install VSCode](https://code.visualstudio.com/download)
-* [Download and install MSYS2](https://www.msys2.org/)
-* In a MSYS2 shell, run `pacman -S mingw-w64-x86_64-arm-none-eabi-gcc` to install arm-none-eabi-gcc toolchain and `pacman -S mingw-w64-x86_64-ninja` to install Ninja build system
-* Add `C:\msys64\mingw64\bin` to your Windows PATH
-* Clone the repository, update the submodules, and open the project in VSCode
-* Install CMake VSCode extension
-* Use the CMake pane in VSCode to build the project, or run `ninja` from the command line
-* Run `arm-none-eabi-objcopy -O binary build/Release/gpsdo.elf build/Release/gpsdo.bin` in VSCode terminal to convert elf file in bin file
+Install [MSYS2](https://www.msys2.org/), open the **UCRT64** shell, and update the package database and installed packages with `pacman -Syu`. If MSYS2 asks you to close the terminal, reopen the UCRT64 shell and repeat the update command.
 
-### GPS passthrough
+Install the build dependencies used by CI:
 
-Instead of using the USB, I have added GPS passthrough on an unused UART. Pins PA2 (TX) and PA3 (RX) can be used to communicate with the GPS module. This is bidirectional, so the GPS can be used by a computer or configured via manufacturer software.
+```sh
+pacman -S --needed git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-arm-none-eabi-gcc mingw-w64-ucrt-x86_64-arm-none-eabi-binutils
+```
+
+Clone the repository with its submodules, then configure and build using CMake:
+
+```sh
+git clone --recurse-submodules https://github.com/ESS-1/gpsdo-fw-mdo-1a.git
+cd gpsdo-fw-mdo-1a
+cmake --preset MinSizeRel
+cmake --build --preset MinSizeRel
+```
