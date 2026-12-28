@@ -1,6 +1,8 @@
 ## Firmware for Micro-DO GPSDO
 
-This is a firmware for the Micro-DO GPSDO.
+This is the application firmware for the MDO-1A GPSDO.
+
+Hardware design: [MDO-1A GPSDO](https://github.com/ESS-1/gpsdo-hw/tree/master/gpsdo-mdo-1a).
 
 ### Usage
 
