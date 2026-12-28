@@ -126,12 +126,14 @@ const char* gps_model_type_to_string(uint8_t model)
     }
 }
 
-#define GPS_RX_BUFFER_SIZE  20
+#define GPS_RX_BUFFER_SIZE  64
 static volatile uint8_t gps_it_buf[GPS_RX_BUFFER_SIZE];
+static uint16_t gps_rx_processed = 0;
 
 static void gps_start_gps_rx()
 {
-    if (HAL_UART_Receive_DMA(&huart3, (uint8_t*)gps_it_buf, GPS_RX_BUFFER_SIZE) != HAL_OK) {
+    gps_rx_processed = 0;
+    if (HAL_UARTEx_ReceiveToIdle_DMA(&huart3, (uint8_t*)gps_it_buf, GPS_RX_BUFFER_SIZE) != HAL_OK) {
         Error_Handler();
     }
 }
@@ -308,19 +310,13 @@ uint32_t gps_get_module_max_baudrate(uint8_t model)
 {
     switch (model) {
     case GPS_MODEL_ATGM336H:
-        return 115200;
-
     case GPS_MODEL_NEO6M:
         return 115200;
 
-    case GPS_MODEL_NEOM9N:
-        return 921600;
-
-    case GPS_MODEL_ALLYSTAR:
-        return 921600;
-
-    default:
     case GPS_MODEL_UNKNOWN:
+    case GPS_MODEL_NEOM9N:
+    case GPS_MODEL_ALLYSTAR:
+    default:
         return 921600;
     }
 }
@@ -336,16 +332,37 @@ void gps_reset_uart()
     gps_reconfigure_gps_uart(ee_storage.gps_baudrate);
 }
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef* huart)
+static void gps_handle_rx_data(volatile fifo_buffer_t* fifo, volatile uint8_t* buffer,
+                               uint16_t buffer_size, uint16_t size, uint16_t* processed,
+                               volatile uint32_t* overflow_count)
 {
-    if (huart == &huart3) {
-        for (size_t i = 0; i < GPS_RX_BUFFER_SIZE; i++) {
-            if (!fifo_write(&fifo_buffer_gps, gps_it_buf[i])) {
-                ++gps_fifo_overflow_gps;
+    if (size >= *processed) {
+        for (uint16_t i = *processed; i < size; i++) {
+            if (!fifo_write(fifo, buffer[i])) {
+                ++*overflow_count;
             }
         }
+    } else {
+        for (uint16_t i = *processed; i < buffer_size; i++) {
+            if (!fifo_write(fifo, buffer[i])) {
+                ++*overflow_count;
+            }
+        }
+        for (uint16_t i = 0; i < size; i++) {
+            if (!fifo_write(fifo, buffer[i])) {
+                ++*overflow_count;
+            }
+        }
+    }
+    *processed = size;
+}
+
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef* huart, uint16_t size)
+{
+    if (huart == &huart3) {
+        gps_handle_rx_data(&fifo_buffer_gps, gps_it_buf, GPS_RX_BUFFER_SIZE,
+                           size, &gps_rx_processed, &gps_fifo_overflow_gps);
         gps_first_gps_uart_rx = false;
-        gps_start_gps_rx();
     }
 }
 
