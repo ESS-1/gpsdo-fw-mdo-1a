@@ -59,7 +59,7 @@ Here is the menu tree:
   - `Geoid`: the Geoid-to-ellipsoid separation (in meters)
   - `Sat. #`: the number of satellites
   - `HDOP`: the current Horizontal Dilution Of Precision value
-  - `GPS BR`: sets the GPS UART communication baud rate. For ATGM336H, u-blox NEO-6/7/8, NEO-M9N, and Allystar modules, the firmware also sends a model-specific command to change the module's baud rate. Changing the CR2032 backup battery will reset the GPS module, reverting it to the default 9600 baud rate and breaking communication with the STM32 (see [Troubleshooting section](#no-time-on-the-display)).
+  - `GPS BR`: sets the GPS UART communication baud rate. For ATGM336H, u-blox NEO-6/7/8, NEO-M9N, and Allystar modules, the firmware also sends a model-specific command to change the module's baud rate.
   - `GPS Err`: the total counts of invalid GPS frames and FIFO buffer overflows, in the following format: &lt;Invalid GPS Frames&gt;/&lt;GPS FIFO Overflows&gt;/&lt;PC Comm. Port FIFO Overflows&gt;
   - `Time Zone offset`: sets the number of hours (-14/+14) to shift the displayed time from UTC to match local time
   - `Date Format`: sets the date format (either `dd/mm/yy` (default value), `mm/dd/yy`, `yy/mm/dd`, `dd.mm.yy` or `yy-mm-dd`)
@@ -78,7 +78,7 @@ Here is the menu tree:
   - `Threshold`: press to set the MCU PPS output synchronization threshold (in clock cycles)
   - `Force Sync`: press to force the MCU-controlled PPS output to be synchronized with the GPS PPS output
   - `Exit`: press to exit the PPS sub-menu
-- `Save Settings`: press the encoder twice to store the current settings permanently in flash memory. This menu item is available only in the `NoAutoSave` firmware variant.
+- `Save Settings`: press the encoder twice to store the current settings permanently in flash memory.
 - `Version Screen`: shows the current firmware version
 
 #### Main screen
@@ -95,26 +95,15 @@ Bottom line is a graphical representation of the PPB trend over time.
 Trend menu gives access to trend navigation, and scale settings:
 ![Trend Menu](./doc/trend-menu.png)
 
-#### Boot Screen
-After boot, the GPSDO with `AutoSave` firmware will automatically display the last-used screen from `Main Screen`, `Date Screen`, `Date Time Screen`, or `Trend Screen`.
-The `NoAutoSave` firmware always starts with the `Main Screen`.
-
 #### GPSDO Lock
 The GPSDO is considered locked when the mean PPB value (running average over 128 seconds) exceeds the `PPB Lock Threshold` setting in the `PPB` menu.
 
 The GPSDO locked status can be monitored with the padlock icon on the main screen:
 ![GPSDO Lock](./doc/gpsdo-lock.png)
 
-#### PPB Menu
-![PPB Menu](./doc/ppb-menu.png)
-
-#### GPS Menu
-![GPS Menu](./doc/gps-menu.png)
-
-
 ### Flashing the firmware
 
-To flash this alternative firmware in your GPSDO, you will need:
+To flash this firmware in your GPSDO, you will need:
 - A [ST-Link V2 dongle](./doc/st-link-v2.png)
 - The [STM32CubeProgrammer software](https://www.st.com/en/development-tools/stm32cubeprog.html).
 
@@ -137,25 +126,7 @@ For video instructions, you can check [Tony Albus's BH3SAP GPSDO review at 7'20'
 #### No time on the display
 If the current time is not displayed on the main screen, it most likely is because the UART communication between the bluepill board and the GPS module is broken.
 
-To fix that, go to the GPS menu and set the baud rate to the default value of 9600.
-
-If you have removed or replaced the CR2032 backup battery, the GPS module will lose its configuration and revert to the default 9600 baud rate.
-
-#### Flickering screen / impossible to get the GPSDO to lock
-Later versions of the GPSDO come with a different OCXO from the original ISOTEMP model. This new OCXO, a Bowei OX256B-T-LU-V-10M, has a weaker output signal than the ISOTEMP. This weaker signal is not strong enough to drive the Bluepill OSCin input through the onboard quartz as the ISOTEMP does.
-
-The good news is that it should not need to do so if the GPSDO is wired correctly.
-
-So far, all GPSDO units produced have been reported to have an incorrect connection beneath the Bluepill board, sending the OCXO output to pin 6 (OSCout) rather than pin 5 (OSCin). This can easily be fixed by resoldering the red wire to the other pin of the quartz (on the C13 side), as shown below.
-
-Wrong pin:
-![GPS Passthrough](./doc/gpsdo-wrong-pin.jpg)
-
-
-Fix:
-![GPS Passthrough](./doc/gpsdo-fix-pin.jpg)
-
-This incorrect wiring does not seem to affect GPSDOs with an ISOTEMP OCXO installed, which might explain why it was not detected during design.
+To fix that, try different baud rates in the GPS menu until communication with the GPS module is restored.
 
 ### Hardware Extensions
 
@@ -192,11 +163,9 @@ Pins `PA0` and `PA1` can be used to drive LEDs showing GPS Lock and GPSDO Lock s
 
 `PA0` will be pulled low as soon as the GPS module is locked and `PA1` will be pulled low when PPB mean value goes above the set threshold.
 
-![GPS Lock and GPSDO Lock outputs](./doc/gps-gpsdo-lock-output.png)
-
 ### Theory of operation
 
-Most of this is based on reverse-engineering the circuit and determining which pins certain components are connected to. The device is based on a [Bluepill board](https://os.mbed.com/users/hudakz/code/STM32F103C8T6_Hello/) with an STM32F103C8T6 MCU. The oscillator is an Isotemp [143-141 OCXO](./doc/OCXO-143-Series.pdf), which can be trimmed with a DC voltage. Its output is buffered by an OPA692 and has a 51-ohm output resistor. The GPS module varies by model: some devices have an [ATGM336H](./doc/2501061039_ZHONGKEWEI-ATGM336H-5N31_C90770.pdf), while others have a u-blox Neo-6M (perhaps not authentic). Both communicate with the Bluepill through UART3 using the [NMEA protocol](./doc/NMEA_Reference_Manual-Rev2.1-Dec07.pdf). The GPS 1PPS output is a CMOS signal, so connecting a 50-ohm load to it is not recommended.
+The device is based on STM32F103CBT6 MCU. The oscillator is a Bowei OX256B-T-LU-V-10M, which can be trimmed with a DC voltage. Its output is buffered by an OPA692 and has a 51-ohm output resistor. The GPS module varies by model: some devices have an [ATGM336H](./doc/2501061039_ZHONGKEWEI-ATGM336H-5N31_C90770.pdf), while others have a u-blox Neo-6M (perhaps not authentic). Both communicate with the Bluepill through UART3 using the [NMEA protocol](./doc/NMEA_Reference_Manual-Rev2.1-Dec07.pdf). The GPS 1PPS output is a CMOS signal, so connecting a 50-ohm load to it is not recommended.
 
 * The OCXO is connected to the OSC_IN on the Bluepill board. The MCU is configured to be driven by an oscillator, so the crystal mounted on the Bluepill does nothing.
 * The PPS is connected to the CH1 input on TIM1.
