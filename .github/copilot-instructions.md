@@ -1,0 +1,1 @@
+- Do not build the solution or run project builds for this repository. Use targeted static checks or diagnostics instead.
