@@ -206,7 +206,7 @@ Pins `PA0` and `PA1` can be used to drive LEDs showing GPS Lock and GPSDO Lock s
 
 ### GPSDO Monitor
 
-[GPSDO Monitor](https://github.com/ESS-1/gpsdo-monitor) is now maintained in a separate repository. You can download and run it locally, or use the [web version](https://ess-1.github.io/gpsdo-monitor/).
+GPSDO Monitor is now maintained in a separate repository: [https://github.com/ESS-1/gpsdo-monitor](https://github.com/ESS-1/gpsdo-monitor). You can download and run it locally, or use the [web version](https://ess-1.github.io/gpsdo-monitor/).
 
 ### Theory of operation
 
