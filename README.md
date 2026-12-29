@@ -1,4 +1,4 @@
-## Firmware for Micro-DO GPSDO
+## Firmware for MDO-1A GPSDO
 
 This is the application firmware for the MDO-1A GPSDO.
 
