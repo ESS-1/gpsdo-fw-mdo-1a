@@ -152,7 +152,7 @@ void load_settings(bool restore_defaults, bool apply_settings)
 
     // Read OCXO model first since we'll use it to choose PWM starting point
     if (restore_defaults || ee_storage.ocxo_model > OCXO_MODEL_MAX) {
-        ee_storage.ocxo_model = OCXO_MODEL_UNKNOWN;
+        ee_storage.ocxo_model = OCXO_MODEL_OX256B;
         ee_is_changed         = true;
     }
 
@@ -219,7 +219,7 @@ void load_settings(bool restore_defaults, bool apply_settings)
     }
 
     if (restore_defaults || ee_storage.gps_model > GPS_MODEL_MAX) {
-        ee_storage.gps_model = GPS_MODEL_UNKNOWN;
+        ee_storage.gps_model = GPS_MODEL_ATGM336H;
         ee_is_changed        = true;
     }
 

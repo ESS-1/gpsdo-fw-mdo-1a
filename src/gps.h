@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define GPS_DEFAULT_BAUDRATE     9600
+#define GPS_DEFAULT_BAUDRATE     57600
 #define GPS_LOCATOR_SIZE         10
 
 #define GPS_EMPTY_DATE_TIME      0xFFFFFFFF
