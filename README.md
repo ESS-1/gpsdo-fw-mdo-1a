@@ -6,128 +6,193 @@ Hardware design: [MDO-1A GPSDO](https://github.com/ESS-1/gpsdo-hw/tree/master/gp
 
 ### Usage
 
-Power on the device with the GPS antenna connected. Wait for the PPB value to approach zero; this can take quite a while. When it stabilizes near zero, the GPSDO is considered locked, and it automatically applies the current PWM value to the settings.
+Power on the device with the GPS antenna connected. Wait for the OCXO warm-up countdown to finish and for the PPB value to approach zero; this can take quite a while. When it stabilizes within the lock threshold, the GPSDO is considered locked.
 
-This PWM value will then be used on the next boot as a startup value.
+All setting changes made in the UI are stored in RAM only and are lost on reboot unless explicitly saved to EEPROM. Whenever a setting is modified, the Save icon on the main screen becomes active; select it and confirm to persist the current settings.
 
-The current PWM value can also be manually applied to the settings by going to the `PWM` menu and pressing the encoder twice (a message will be shown after the first press).
+The current PWM value is not saved automatically. To store it as the startup value for the next boot, select `PWM:` (on the Main Screen or in the `All Settings` screen), press the encoder to copy the current value into the RAM settings, and then save the settings to EEPROM using the Save icon on the main screen.
 
-### Menu system
+Press and hold the encoder button before connecting USB power to enter bootloader mode. To reset device settings to defaults in RAM, connect USB power and then press and hold the encoder button while the application is booting.
 
-Moving from one menu item to another is done by turning the rotary encoder, and entering a given menu (when applicable) is done by pressing the encoder.
+### User Interface & Menu System
 
-Here is the menu tree:
-- `Main Screen`: displays the number of detected satellites, the PPB value and the current time read from GPS frame
-- `Date Screen`: displays the number of detected satellites, the PPB value and the current date read from GPS frame
-- `Date-time Screen`: displays the number of detected satellites, the PPB value and the current time or date (changes every 5 seconds)
-- `Trend Menu`: displays the number of detected satellites, the current PPB value and a graphical representation of the PPB trend over time
-  - `Trend Main Screen`: same as above, press the encoder to enter navigation mode (scroll trend data over time by rotating the encoder)
-  - `Auto vertical scale`: press to set the auto-vertical-scale status (when set to `ON`, vertical scale will be automatically adjusted to match the displayed trend values)
-  - `Auto horizontal scale`: press to set the auto-horizontal-scale status (when set to `ON`, horizontal scale will be automatically adjusted to show available data)
-  - `Vertical scale`: shows the current vertical scale (value of the max PPB in the graph), if auto-vertical-scale is off, press the encoder to set the vertical scale value
-  - `Horizontal scale`: shows the current horizontal scale (number of seconds represented by a point in the trend graph), if auto-horizontal-scale is off, press the encoder to set the horizontal scale value
-  - `Exit`: press to exit the Trend sub-menu
-- `PPB Menu`: displays current PPB value
-  - `Mean value`: the mean PPB value (running average over 128 seconds)
-  - `Instant value`: last calculated PPB value
-  - `Frequency`: the measured current MCU frequency (based on the number of ticks counted between two GPS PPS pulses; it should be around 72 000 000 for 72 MHz)
-  - `Error`: the last measured frequency error (in Hz)
-  - `Correction`: the last correction applied to PWM value
-  - `PWM`: the current PWM value
-  - `OCXO model`: press to set the OCXO model installed on your GPSDO to ISOTEMP or OX256B (this will adjust warmup time and default PWM value)
-  - `Warm-up duration`: press to set the warmup duration in seconds (time to wait after boot to let the OCXO warm up before starting PWM correction)
-  - `Algorithm selection`: press to select the algorithm used to adjust PWM value; there are 4 available algorithms:
-      - `Eric-H`: Based on ppm value rather than frequency error (uses 128s rolling average rather than instant values)
-      - `Eric-H+` (default): Eric-H algorithm modified for control loop overshoot suppression
-      - `Dankar`: Original code from Dankar using square value of instant frequency error as PWM correction
-      - `Fredzo`: Same logic as Dankar's, but with faster correction when the frequency error is >= 2
-  - `Correction factor`: press to adjust the responsiveness of the correction algorithm:
-      - For `Eric-H` and `Eric-H+` algorithms, the default correction factor is 300, increasing it will slow down the PWM adjustment
-      - For `Dankar` and `Fredzo` algorithms, the default correction factor is 10; a value below 10 will slow down PWM adjustment, and a value above 10 will speed it up
-  - `Millis`: the gap in milliseconds between GPS PPS reference and MCU calculated PPS (should be 0)
-  - `PWM auto store`: press to set the PWM auto-store status (when set to `ON`, PWM value will be applied to the settings the first time PPB mean value reaches 0)
-  - `PPS auto resync`: press to set the PPS auto-sync status (when set to `ON`, the MCU-controlled PPS output will automatically be resynchronized to the GPS PPS output the first time the mean PPB value reaches 0)
-  - `PPB Lock Threshold`: press to set the PPB threshold value above which GPSDO is considered locked
-  - `Exit`: press to exit the PPB sub-menu
-- `PWM Screen`: the current PWM value, press the encoder twice to apply this value to the settings
-- `GPS Menu`: displays the number of detected satellites and the current GPS time
-  - `Time`: the current GPS time
-  - `Latitude`: the GPS detected latitude (format: ddmm(.)mmmm)
-  - `Longitude`: the GPS detected longitude (format: ddmm(.)mmmm)
-  - `Latitude decimal`: the GPS detected latitude in decimal format
-  - `Longitude decimal`: the GPS detected longitude in decimal format
-  - `Locator`: the IARU Locator for the current GPS position
-  - `Altitude`: the GPS detected altitude (in meters)
-  - `Geoid`: the Geoid-to-ellipsoid separation (in meters)
-  - `Sat. #`: the number of satellites
-  - `HDOP`: the current Horizontal Dilution Of Precision value
-  - `GPS BR`: sets the GPS UART communication baud rate. For ATGM336H, u-blox NEO-6/7/8, NEO-M9N, and Allystar modules, the firmware also sends a model-specific command to change the module's baud rate.
-  - `GPS Err`: the total counts of invalid GPS frames and FIFO buffer overflows, in the following format: &lt;Invalid GPS Frames&gt;/&lt;GPS FIFO Overflows&gt;/&lt;PC Comm. Port FIFO Overflows&gt;
-  - `Time Zone offset`: sets the number of hours (-14/+14) to shift the displayed time from UTC to match local time
-  - `Date Format`: sets the date format (either `dd/mm/yy` (default value), `mm/dd/yy`, `yy/mm/dd`, `dd.mm.yy` or `yy-mm-dd`)
-  - `Model`: displays the detected GPS module model, press to manually set the GPS module model
-  - `Frame`: displays the first characters of the last frame received from the GPS module
-  - `Exit`: press to exit the GPS sub-menu
-- `Uptime Screen`: displays the number of seconds elapsed since the last boot
-- `GGA Frames Screen`: the number of GGA frames received from the GPS module since last boot
-- `Contrast Screen`: press the encoder to change the contrast value by turning the rotary encoder; press again to exit (when editing the contrast value, `?` is displayed after it)
-- `PPS Menu`: This menu is dedicated to the [MCU controlled PPS output](#mcu-controlled-pps-output); it shows the number of times the MCU PPS Output has been synced (top left) and the shift with GPS PPS output in clock cycles (bottom)
-  - `Shift`: the shift between MCU PPS output and GPS PPS output in clock cycles
-  - `Shift milliseconds`: the shift between MCU PPS output and GPS PPS output in milliseconds
-  - `Sync Count`: the number of times the MCU PPS output has been re-synced to the GPS PPS output
-  - `Sync.`: press to set the synchronization activation status (when set to `ON` the MCU PPS Output will be resynced if it deviates from the GPS PPS output of more than `threshold` clock cycles during more than `delay` seconds)
-  - `Delay`: press to set the MCU PPS output synchronization delay (in seconds)
-  - `Threshold`: press to set the MCU PPS output synchronization threshold (in clock cycles)
-  - `Force Sync`: press to force the MCU-controlled PPS output to be synchronized with the GPS PPS output
-  - `Exit`: press to exit the PPS sub-menu
-- `Save Settings`: press the encoder twice to store the current settings permanently in flash memory.
-- `Version Screen`: shows the current firmware version
+The UI is controlled with a single rotary encoder:
+- Rotating the encoder moves the focus frame (light gray) between interactive elements on the current screen.
+- Pressing the encoder activates buttons, links, checkboxes, and action items (such as `PWM:`).
+- For editable settings (e.g., `Time Offset`, `Brightness`, `OUT1`/`OUT2`, `Baud Rate`, trend scales), pressing the encoder enters **edit (input capture) mode**, indicated by an orange frame. Rotating the encoder adjusts the value, and pressing again releases capture and applies the change in RAM (marking settings as unsaved).
+  - `Brightness:` and `LCD VCOM` preview changes live while rotating and commit them to RAM on release.
+  - ADC monitor calibration values (`Vref:`, `Vusb:`, `T OFS:`, `T SLP:`) apply immediately in RAM while rotating.
+- Multi-page screens have `<` and `>` arrows and a page indicator (e.g., `1/4`) in the header, along with a Back button on the left.
 
-#### Main screen
-The top-left corner of the `Main Screen` contains an indicator for PPS pulses. Next to it is the current number of satellites used by the GPS module. To its right is the current measured PPB error.
-Bottom line is the current UTC time from GPS module.
+Here is the screen and menu structure:
 
-#### Trend screen
-The top-left corner of the `Trend Screen` contains an indicator for PPS pulses (using default characters from the LCD driver; custom characters are used for the graphical trend display).
-Next to that is the current number of satellites used by the GPS module. To the right of that is the current measured PPB error.
-Bottom line is a graphical representation of the PPB trend over time.
+- **Main Screen**
+  - Top bar:
+    - `Menu` icon: opens the Main Menu
+    - `Save` icon: inactive when there are no unsaved changes; click when active to save current RAM settings to EEPROM (confirmation prompt)
+    - `GPS` indicator: satellite lock icon and number of satellites; click to open the `GPS` menu
+    - `PPB` indicator: stability icon (green/yellow/red) and current mean PPB value; click to open the `PPB` menu
+    - `USB` indicator: USB CDC status icon (connected / connected, but no PC software is running / not connected); click to show status details
+  - Middle section:
+    - Date and time (UTC shifted by `Time Offset:`): click to capture and edit `Time Offset:` (`-14` to `+14` hours)
+    - PPS indicator & spinner: the green square flashes with incoming GPS PPS pulses; the spinner indicates that the device is actively running even when nothing else on the display is changing; click to open the `PPS` menu
+    - Status icon (with warm-up countdown in seconds underneath during warm-up): indicates PLL errors, ADC monitor warnings, or OK; click to open the `Device Status` screen
+    - `OUT1` drive strength (`2mA`/`4mA`/`6mA`/`8mA`) and frequency preset (uses PLL A, shared with the GPSDO control loop: `OFF`, `10-D` direct 10 MHz, or presets from `0.44` to `110` MHz)
+    - `OUT2` drive strength (`2mA`/`4mA`/`6mA`/`8mA`) and frequency preset (uses PLL B: `OFF`, `10-DIRCT` direct 10 MHz, or `0.3` to `200` MHz)
+    - `PWM:`: displays the current PWM value; click to apply it to the RAM settings (a message is shown). Wait until the PPB value stabilizes around `0` before applying and saving to EEPROM so that future power cycles start from this value.
+  - Trend section:
+    - `H:`: horizontal scale (`AUT`, `2m`, `5m`, `10m`, `20m`, `40m`, `1h`, `2h`). When set to `AUT`, it automatically adjusts to show available data.
+    - `V:`: vertical scale (`AUT`, `2`, `5`, `10`, `20`, `50`, `100`, `200`, `500`, `1K` PPB). When set to `AUT`, it automatically adjusts to match the displayed trend values.
+    - Trend graph: graphical bar representation of the absolute PPB trend over time (2-hour ring buffer at 1 s/sample) with time marks above
+    - Scroll bar (bottom strip): click to capture and scroll through trend history by rotating the encoder; a green slider shows the viewport position when scrolled back
 
-Trend menu gives access to trend navigation, and scale settings:
+- **Device Status Screen** (opened from the status icon on the Main Screen)
+  - `PLL:`: overall PLL status (`No Errors`, `Loss of Lock`, or `General Error`) and individual lock status for PLL `1:` (PLL A) and `2:` (PLL B)
+  - `Vusb:`: measured USB voltage and status (`OK`, `Low`, `High`; normal range `4.5–5.5 V`); click to open the `Vusb` live graph
+  - `Vdd:`: measured MCU supply voltage and status (`OK`, `Low`, `High`; normal range `3.0–3.6 V`); click to open the `Vdd` live graph
+  - `Temp:`: measured MCU temperature and status (`OK` or `Overheat` above `70 °C`; calibration is required for accurate temperature readings); click to open the `Temp` live graph
+  - Shows `OCXO Warming Up...` while OCXO warm-up is in progress
+
+- **Main Menu** (4 pages)
+  - Page `1/4`:
+    - `Brightness:`: display backlight brightness (`5%–100%`, step `5%`)
+    - `Uptime:`: number of seconds elapsed since the last boot
+    - `EEPROM Writes:`: total number of times settings have been saved to EEPROM (minimum endurance: `10 000` writes)
+    - `> Update Firmware...`: opens the Update Firmware screen (QR code to download firmware and `> Boot Mode` button)
+  - Page `2/4`:
+    - `Vusb:`: measured USB voltage; click to open the `Vusb` live graph
+    - `Vdd (3.3V):`: measured MCU supply voltage; click to open the `Vdd` live graph
+    - `MCU Temp.:`: measured MCU temperature (calibration is required for accurate temperature readings); click to open the `Temp` live graph
+    - `> Calibrate...`: opens the ADC Monitor Calibration screen
+  - Page `3/4`:
+    - `> Adjust LCD VCOM...`: opens the LCD VCOM adjustment screen (checkerboard pattern; brightness is temporarily set to `100%` while adjusting; the default value is highlighted in blue)
+    - `> LCD Gamma Test`: displays a full-screen grayscale and color gradient test pattern; click to exit
+    - `> All Settings...`: opens the 5-page `Settings` menu containing all editable settings in one place
+    - `> Restore Defaults`: prompts to reset device settings to defaults in RAM (does not reset `EEPROM Writes` or calibration); save from the Main Screen to keep changes
+    - `> Debug...`: opens the `Debug` screen
+  - Page `4/4`:
+    - `Model:`: hardware board model
+    - `S/N:`: device serial number (from the MCU unique ID)
+    - `FW Version:`: current firmware version
+    - `Bootloader:`: installed bootloader version
+    - `MCU Flash:`: MCU flash memory size in KB
+
+- **Calibration Screen** (ADC monitor calibration)
+  - `Vref:`: internal bandgap voltage adjustment (`-50` to `70` mV, relative to `1200` mV)
+  - `Vusb:`: USB voltage divider ratio adjustment (`-50` to `50` ‰, relative to `2.000`)
+  - `T OFS:`: MCU temperature sensor V25 offset adjustment (`-120` to `120` mV, relative to `1430` mV)
+  - `T SLP:`: MCU temperature sensor slope adjustment (`-40` to `40` µV/dK, relative to `430` µV/dK)
+  - Live measurement readout for the currently focused calibration parameter
+  - `> Reset Calibration`: prompts to reset ADC monitor calibration adjustments to defaults in RAM; save from the Main Screen to keep changes
+
+- **GPS Menu** (3 pages)
+  - Page `1/3`:
+    - `Latitude:`: GPS detected latitude in decimal degrees, followed by degrees/decimal minutes (`dd° mm.mmmm' N/S`)
+    - `Longitude:`: GPS detected longitude in decimal degrees, followed by degrees/decimal minutes (`ddd° mm.mmmm' E/W`)
+    - `Altitude:`: GPS detected MSL altitude (in meters)
+  - Page `2/3`:
+    - `Locator:`: IARU Locator for the current GPS position
+    - `HDOP:`: current Horizontal Dilution Of Precision value
+    - `Geoid Sep.:`: Geoid-to-ellipsoid separation (in meters)
+    - `> World Map`: full-screen world map with a crosshair marker at the current GPS position; click to exit
+  - Page `3/3`:
+    - `Module:`: GPS module model (`ATGM336H`, `NEO-6..8`, `NEO-M9`, `Allystar`, `Generic`)
+    - `Baud Rate:`: sets the GPS UART communication baud rate (`9600–115200` for `ATGM336H` and `NEO-6..8`; up to `921600` for `NEO-M9`, `Allystar`, and `Generic`). For all supported modules except `Generic` (unknown), the firmware also sends a model-specific command to change the module's baud rate.
+    - `GGA Frames:`: the number of GGA frames received from the GPS module since last boot
+    - `GPS Err/GPS OVF/PC OVF`: total counts of `<Invalid GPS Frames>/<GPS FIFO Overflows>/<PC Comm. Port FIFO Overflows>`; click for a legend message box
+
+- **PPB Menu** (2 pages)
+  - Page `1/2`:
+    - `Mean PPB:`: the mean PPB value (running average over 128 seconds); click to open the `M PPB` live graph
+    - `Inst. PPB:`: last calculated instant PPB value; click to open the `I PPB` live graph
+    - `Core Freq.:`: the measured current MCU frequency in Hz (based on the number of ticks counted between two GPS PPS pulses; should be around `72 000 000` for 72 MHz); click to open the `Freq.` error live graph
+    - `PPS Error:`: the gap in milliseconds between GPS PPS reference and MCU calculated PPS (should be `0`); click to open the `PPS` error live graph
+    - `PWM/Corr.:`: the current PWM value and the last correction applied to PWM (displays `WARMUP` during warm-up); click to open the `Corr.` live graph
+  - Page `2/2`:
+    - `OCXO:`: sets the OCXO model installed on your GPSDO (`ISOTEMP`, `OX256B`, or `Unknown`). Changing it resets `Warm-Up Time:` to the model's default (`120 s` for `ISOTEMP`/`Unknown`, `150 s` for `OX256B`).
+    - `Warm-Up Time:`: warm-up duration in seconds (`0–1800 s`; time to wait after boot to let the OCXO warm up before starting PWM correction)
+    - `PPB Lock Thr.:`: PPB threshold (`0.00–10.00`, step `0.05`, default `0.50`) within which the GPSDO is considered locked
+    - `Algorithm:`: selects the algorithm used to adjust PWM value (changing it resets `Corr. Factor:` to the algorithm's default):
+      - `Eric H`: based on PPB value rather than frequency error (uses 128 s rolling average rather than instant values)
+      - `Eric H+` (default): `Eric H` algorithm modified for control loop overshoot suppression
+      - `Dankar`: original code from Dankar using square value of instant frequency error as PWM correction
+      - `Fredzo`: same logic as Dankar's, but with faster correction when the frequency error is >= 2
+    - `Corr. Factor:`: adjusts the responsiveness of the correction algorithm:
+      - For `Eric H` and `Eric H+`, range is `10–600` (step `10`, default `300`); increasing it slows down PWM adjustment
+      - For `Dankar` and `Fredzo`, range is `1–60` (step `1`, default `10`); a value below `10` slows down PWM adjustment, and a value above `10` speeds it up
+
+- **PPS Menu** (2 pages)
+  This menu is dedicated to the [MCU controlled PPS output](#mcu-controlled-pps-output).
+  - Page `1/2`:
+    - `Shift:`: the shift between MCU PPS output and GPS PPS output in clock cycles
+    - Shift in milliseconds (displayed on the row below `Shift:`, to `0.0001 ms`)
+    - `Sync. Count:`: the number of times the MCU PPS output has been re-synced to the GPS PPS output
+    - `Force Sync.`: button to force the MCU-controlled PPS output to synchronize with the GPS PPS output (inactive while a sync is pending)
+  - Page `2/2`:
+    - `Sync. on PPB Lock:`: checkbox; when enabled, automatically resynchronizes the MCU-controlled PPS output to the GPS PPS output once per session when the GPSDO locks
+    - `Auto Sync.:`: checkbox; when enabled, the MCU PPS output is resynced if it deviates from the GPS PPS output by more than `Thr.:` clock cycles for longer than `Delay:` seconds
+    - `Delay:`: synchronization delay in seconds (`0–950000 s`, adaptive step; editable when `Auto Sync.:` is enabled)
+    - `Thr.:`: synchronization threshold in clock cycles (`0–950000000`, adaptive step; editable when `Auto Sync.:` is enabled)
+
+- **Settings (`All Settings`) Menu** (5 pages)
+  Consolidates editable settings from other screens:
+  - Page `1/5`: `Brightness:`, `Module:`, `Baud Rate:`, date/time (`Time Offset:`), `PWM:`
+  - Page `2/5`: `OCXO:`, `Warm-Up Time:`, `PPB Lock Thr.:`, `Algorithm:`, `Corr. Factor:`
+  - Page `3/5`: `Sync. on PPB Lock:`, `Auto Sync.:`, `Delay:`, `Thr.:`
+  - Page `4/5`: trend scales (`H:` and `V:`), `OUT1` drive strength & frequency, `OUT2` drive strength & frequency, `> Adjust LCD VCOM...`
+  - Page `5/5`: ADC monitor calibration (`Vref:`, `Vusb:`, `T OFS:`, `T SLP:`), live readout, and `> Reset Calibration`
+
+- **Debug Screen**
+  - `Performance Timer`: checkbox (RAM-only, not saved); displays UI loop duration over 1000 iterations (in ms) in the top-left corner
+  - `Manual PWM Control`: checkbox (RAM-only, not saved); disables automatic PWM correction
+  - `PWM:`: displays the current PWM value; click to apply it to the RAM settings
+  - `±1`, `±50`, `±1000`: capture to adjust the PWM register (`TIM1->CCR2`) directly by the corresponding step
+  - `Mean PPB:` / `Inst. PPB:`: live readouts; click to open the corresponding graph
+
+- **Live Graphs**
+  Clicking supported readouts opens a real-time scrolling chart (`Vusb`, `Vdd`, `Temp`, `M PPB`, `I PPB`, `Freq.`, `PPS`, `Corr.`). Traces turn red when values are out of range. Click the encoder to return to the previous screen.
 
 #### GPSDO Lock
-The GPSDO is considered locked when the mean PPB value (running average over 128 seconds) exceeds the `PPB Lock Threshold` setting in the `PPB` menu.
+
+Once 128 samples have been collected after warm-up, the GPSDO stability indicator on the Main Screen reflects the absolute mean PPB value relative to `PPB Lock Thr.`:
+- **Stable (locked, green icon)**: `|mean PPB| <= PPB Lock Thr.`
+- **Marginal (yellow icon)**: `PPB Lock Thr. < |mean PPB| < 5 × PPB Lock Thr.`
+- **Unstable (red icon)**: otherwise, or while collecting the first 128 samples
 
 ### Flashing the firmware
 
-Connect the GPSDO to a USB port while holding down the encoder. The device will enter UF2 firmware update mode and appear as a USB drive. Copy the new firmware UF2 file to the drive to complete the update.
+To enter UF2 firmware update (bootloader) mode, either open `Menu` → `> Update Firmware...` (which also displays a firmware download QR code) and select `> Boot Mode`, or connect the GPSDO to a USB port while holding down the encoder button.
+
+Once in bootloader mode, the device appears as a USB drive. Copy the new firmware UF2 file to the drive to complete the update.
 
 If the device has only the bootloader installed, or if the application firmware is corrupted, it will automatically enter bootloader mode.
 
 ### Troubleshooting
 
 #### No time on the display
-If the current time is not displayed on the main screen, it most likely is because the UART communication between the Bluepill board and the GPS module is broken.
 
-To fix that, try different baud rates in the GPS menu until communication with the GPS module is restored.
+If `--:--:--` is shown instead of the current time on the Main Screen while the PPS indicator (green square on the screen) is flashing, it most likely is because the UART communication between the MCU and the GPS module is broken (wrong baud rate). If the time is displayed only after a GPS fix is acquired, the CR2032 backup battery may be dead.
+
+To fix a baud rate mismatch, try different baud rates in the `GPS` menu (page `3/3`) until communication with the GPS module is restored. Once working, it is recommended to set the baud rate to `9600` and save it to the GPS module's flash using [GPSDO Monitor](#gpsdo-monitor). After that, you can select the desired baud rate in the device's `GPS` menu (and save the settings to EEPROM) — the firmware automatically sends a command to switch the GPS module to the configured baud rate on startup. Because these commands are module-specific, make sure `Module:` is set correctly. If you plan to enable binary messages and use [GPSDO Monitor](#gpsdo-monitor), a baud rate of `57600` is recommended.
 
 ### Hardware Extensions
 
 #### MCU controlled PPS Output
-An MCU-controlled PPS output has been added on pin PB1. It outputs a 100 ms pulse every second, based on the Bluepill board's clock.
-This output, compared to the PPS output of the original design, is available after boot, even if the GPS module is not yet locked or if the GPS antenna is not connected.
 
-If `Sync` mode is on, the MCU-controlled PPS output will be synchronized to the GPS PPS output as soon as the GPS module gets a fix. The deviation between the two PPS outputs will then be monitored, and the MCU-controlled PPS output will be resynchronized if it deviates by more than `threshold` clock cycles for longer than `delay` seconds.
+An MCU-controlled PPS output is provided on pin `PB1`. It outputs a 100 ms pulse every second, based on the device's clock. This output is available after boot, even if the GPS module is not yet locked or if the GPS antenna is not connected.
 
-If `PPS auto resync` is set to `ON` in the `PPB` menu, the MCU-controlled PPS output will also be automatically resynchronized to the GPS PPS output the first time the mean PPB value reaches 0.
+If `Auto Sync.` is enabled in the `PPS` menu, the deviation between the MCU-controlled PPS output and the GPS PPS output is monitored, and the MCU-controlled PPS output is resynchronized if it deviates by at least `Thr.:` clock cycles for longer than `Delay:` seconds.
 
-The dedicated `PPS` menu allows monitoring the deviation between the MCU controlled PPS output and the GPS PPS output and setting the synchronization parameters:
-  - The `Shift` entry shows the shift between MCU PPS output and GPS PPS output in clock cycles
-  - The `Shift milliseconds` entry shows the shift between MCU PPS output and GPS PPS output in milliseconds
-  - The `Sync Count` entry shows the number of times the MCU PPS output has been re-synced to the GPS PPS output
-  - The `Sync.` entry sets the synchronization activation status (when set to `ON` the MCU PPS Output will be resynced if it deviates from the GPS PPS output of more than `threshold` clock cycles during more than `delay` seconds)
-  - The `Delay` entry sets the MCU PPS output synchronization delay (in seconds)
-  - The `Threshold` entry sets the MCU PPS output synchronization threshold (in clock cycles)
-  - The `Force Sync` entry can be used to force the MCU-controlled PPS output to be synchronized with the GPS PPS output
+If `Sync. on PPB Lock:` is enabled in the `PPS` menu, the MCU-controlled PPS output is also automatically resynchronized once per session when the GPSDO locks.
+
+The dedicated `PPS` menu allows monitoring the deviation between the MCU-controlled PPS output and the GPS PPS output and configuring synchronization:
+- `Shift:` shows the shift between MCU PPS output and GPS PPS output in clock cycles (with the equivalent value in milliseconds below)
+- `Sync. Count:` shows the number of times the MCU PPS output has been re-synced to the GPS PPS output
+- `Force Sync.` can be used to force the MCU-controlled PPS output to synchronize with the GPS PPS output
+- `Sync. on PPB Lock:` enables one-time resynchronization on GPSDO lock
+- `Auto Sync.:` enables automatic deviation-based resynchronization
+- `Delay:` sets the synchronization delay (in seconds)
+- `Thr.:` sets the synchronization threshold (in clock cycles)
 
 #### GPS UART Passthrough
 
