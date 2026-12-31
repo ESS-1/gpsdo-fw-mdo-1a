@@ -92,7 +92,8 @@ set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES
 )
 
 # Set the base address for the application firmware after the bootloader
-math(EXPR APP_BASE_ADDR "0x08000000 + ${BOOTLOADER_SIZE}" OUTPUT_FORMAT HEXADECIMAL)
+math(EXPR APP_VECT_TAB_OFFSET "${BOOTLOADER_SIZE} + ${BOOTLOADER_DATA_SIZE}" OUTPUT_FORMAT HEXADECIMAL)
+math(EXPR APP_BASE_ADDR "0x08000000 + ${APP_VECT_TAB_OFFSET}" OUTPUT_FORMAT HEXADECIMAL)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Pass the model, FW version, and FW type to compiler
@@ -101,25 +102,30 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     BUILD_BOARD_HWID="${BOARD_HWID}"
     # Relocate the Vector Table Offset for bootloader compatibility
     USER_VECT_TAB_ADDRESS
-    VECT_TAB_OFFSET=${BOOTLOADER_SIZE}U
+    VECT_TAB_OFFSET=${APP_VECT_TAB_OFFSET}U
 )
 
-# Pass memory layout symbols to C/C++
-target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
-    TOTAL_FLASH_SIZE=${TOTAL_FLASH_SIZE}U
-    BOOTLOADER_SIZE=${BOOTLOADER_SIZE}U
-    BOOTLOADER_DATA_SIZE=${BOOTLOADER_DATA_SIZE}U
-    EEPROM_SIZE=${EEPROM_SIZE}U
-    APP_METADATA_SIZE=${APP_METADATA_SIZE}U
+# Pass memory layout symbols to C/C++ and LD
+set(FLASH_VARS
+    TOTAL_FLASH_SIZE
+    BOOTLOADER_SIZE
+    BOOTLOADER_DATA_SIZE
+    APP_SIZE
+    PLUGIN_MODULE_SIZE
+    EEPROM_SIZE
+    SECTION_METADATA_SIZE
 )
 
-# Pass memory layout symbols to LD
+foreach(var IN LISTS FLASH_VARS)
+    if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "${var} is not defined")
+    endif()
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE "${var}=${${var}}U")
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,--defsym=__${var}__=${${var}}")
+endforeach()
+
+# Forbid heap usage at link time (no __wrap_* stubs provided, so any call breaks linking)
 target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
-    -Wl,--defsym=__TOTAL_FLASH_SIZE__=${TOTAL_FLASH_SIZE}
-    -Wl,--defsym=__BOOTLOADER_SIZE__=${BOOTLOADER_SIZE}
-    -Wl,--defsym=__EEPROM_SIZE__=${EEPROM_SIZE}
-    -Wl,--defsym=__APP_METADATA_SIZE__=${APP_METADATA_SIZE}
-    # Forbid heap usage at link time (no __wrap_* stubs provided, so any call breaks linking)
     -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=sbrk,--wrap=_sbrk
 )
 
@@ -138,10 +144,13 @@ add_custom_command(
 # Update CRC32 in '.bin' and '.elf' files after build
 add_custom_command(
     TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/crc/update_crc.py
-            ${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT_FILE_NAME}.bin
-            $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/lib/mdo-1a-config/tools/update_crc.py"
+            ".crc32"
+            "${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT_FILE_NAME}.bin"
+            "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>"
     COMMENT "Calculating CRC32 and patching BIN and ELF"
+    VERBATIM
 )
 
 # Generate '.uf2' from the compiled '.bin'

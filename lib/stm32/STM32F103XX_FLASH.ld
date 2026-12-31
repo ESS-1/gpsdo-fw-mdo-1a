@@ -52,14 +52,20 @@
 /* Entry Point */
 ENTRY(Reset_Handler)
 
+/* Validate section sizes */
+ASSERT(
+    (__BOOTLOADER_SIZE__ + __BOOTLOADER_DATA_SIZE__ + __APP_SIZE__ + __PLUGIN_MODULE_SIZE__ + __EEPROM_SIZE__) == __TOTAL_FLASH_SIZE__,
+    "Error: Flash section sizes must sum to __TOTAL_FLASH_SIZE__"
+);
+
 /* Specify the memory areas */
 MEMORY
 {
   RAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 20K
   /* Application Flash region placed right after the bootloader reserved space */
-  FLASH (rx)     : ORIGIN = 0x08000000 + __BOOTLOADER_SIZE__, LENGTH = __TOTAL_FLASH_SIZE__ - __BOOTLOADER_SIZE__ - __APP_METADATA_SIZE__ - __EEPROM_SIZE__
+  FLASH (rx)     : ORIGIN = 0x08000000 + __BOOTLOADER_SIZE__ + __BOOTLOADER_DATA_SIZE__, LENGTH = __APP_SIZE__ - __SECTION_METADATA_SIZE__
   /* HW ID and CRC */
-  METADATA (r)   : ORIGIN = 0x08000000 + (__TOTAL_FLASH_SIZE__ - __EEPROM_SIZE__ - __APP_METADATA_SIZE__), LENGTH = __APP_METADATA_SIZE__
+  METADATA (r)   : ORIGIN = 0x08000000 + __BOOTLOADER_SIZE__ + __BOOTLOADER_DATA_SIZE__ + __APP_SIZE__ - __SECTION_METADATA_SIZE__, LENGTH = __SECTION_METADATA_SIZE__
   /* Emulated EEPROM located at the very end of the Flash memory */
   EEPROM (r)     : ORIGIN = 0x08000000 + __TOTAL_FLASH_SIZE__ - __EEPROM_SIZE__, LENGTH = __EEPROM_SIZE__
 }
@@ -264,7 +270,7 @@ SECTIONS
     LONG(0x00000000);
   } > METADATA
 
-  ASSERT(SIZEOF(.app_metadata) + SIZEOF(.crc32) == __APP_METADATA_SIZE__,
+  ASSERT(SIZEOF(.app_metadata) + SIZEOF(.crc32) == __SECTION_METADATA_SIZE__,
          "Error: Invalid .app_metadata size. Please verify that the metadata structure is defined and its size matches the allocated region.")
 
   .eeprom_section (NOLOAD) :
