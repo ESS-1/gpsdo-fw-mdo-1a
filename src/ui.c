@@ -19,6 +19,7 @@
 #include "fonts.h"
 #include "st7735.h"
 #include "boot_data_defs.h"
+#include "flash_sections.h"
 
 #include <stdio.h>
 #include <inttypes.h>
@@ -2567,7 +2568,28 @@ static void ui_proc_main_menu_app_version(const UIElement* element, UICommand co
 
 static void ui_proc_main_menu_bootloader_version(const UIElement* element, UICommand command, int32_t encoder_step)
 {
-    ui_proc_menu_readonly_cstr(element, command, encoder_step, "Bootloader:", (const char*)G_BOOT_DATA->bootloader_version);
+    // Draw label
+    ui_draw_static_label(element, command, "Bootloader:", UI_COLOR_MENU_LABEL);
+
+    // Draw value
+    if (command & UICommand_Init) {
+        // Read bootloader version from section metadata
+        const section_metadata_t* bootloader_metadata = get_flash_section_metadata(SECTION_TYPE_BOOTLOADER);
+
+        char version[SECTION_VERSION_SIZE + 1] = { 0 };
+        if (bootloader_metadata != NULL) {
+            memcpy(version, bootloader_metadata->version, SECTION_VERSION_SIZE);
+        }
+
+        size_t len = strlen(version);
+        if (len > UI_MENU_STR_LEN) {
+            len = UI_MENU_STR_LEN;
+        }
+
+        ST7735_WriteStringNoWrap(element->x + (UI_MENU_STR_LEN - len) * 7, element->y + 1, element->height - 1, version, Font_7x10, UI_COLOR_MENU_LABEL, UI_COLOR_BG);
+    }
+
+    ui_default_element_proc(element, command, encoder_step);
 }
 
 static void ui_proc_main_menu_mcu_flash(const UIElement* element, UICommand command, int32_t encoder_step)
