@@ -88,13 +88,13 @@ typedef struct {
 
 void      ui_default_element_proc(const UIElement* element, UICommand command, int32_t encoder_step);
 bool      ui_is_captured(const UIElement* element);
-UIScreen* ui_get_active_screen();
+UIScreen* ui_get_active_screen(void);
 
 void      ui_show_screen(UIScreen* screen);
 void      ui_show_screen_save_previous(UIScreen* screen);
 void      ui_return_to_previous_screen(UIScreen* fallback_screen);
 void      ui_show_screen_preserve_previous(UIScreen* screen);
 
-void      ui_run();
+void      ui_run(void);
 
 #endif

@@ -130,7 +130,7 @@ const char* gps_model_type_to_string(uint8_t model)
 static volatile uint8_t gps_it_buf[GPS_RX_BUFFER_SIZE];
 static uint16_t gps_rx_processed = 0;
 
-static void gps_start_gps_rx()
+static void gps_start_gps_rx(void)
 {
     gps_rx_processed = 0;
     if (HAL_UARTEx_ReceiveToIdle_DMA(&huart3, (uint8_t*)gps_it_buf, GPS_RX_BUFFER_SIZE) != HAL_OK) {
@@ -138,7 +138,7 @@ static void gps_start_gps_rx()
     }
 }
 
-static void gps_start_comm_rx()
+static void gps_start_comm_rx(void)
 {
     CDC_SetRxHandler_FS(gps_cdc_rx_callback);
 }
@@ -327,7 +327,7 @@ void gps_setbaudrate(uint32_t baudrate)
     gps_reconfigure_gps_uart(baudrate);
 }
 
-void gps_reset_uart()
+void gps_reset_uart(void)
 {
     gps_reconfigure_gps_uart(ee_storage.gps_baudrate);
 }
@@ -386,7 +386,7 @@ static void gps_cdc_rx_callback(const uint8_t* buf, uint32_t len)
     }
 }
 
-void gps_start_it()
+void gps_start_it(void)
 {
     gps_first_gps_uart_rx = true;
     gps_start_gps_rx();
@@ -988,7 +988,7 @@ static inline bool gps_parser_consume_byte(uint8_t c)
 static uint8_t send_buf[SEND_BUFFER_SIZE];
 static uint8_t comm_send_buf[SEND_BUFFER_SIZE];
 
-void gps_run()
+void gps_run(void)
 {
     size_t send_size = 0;
     uint8_t c;

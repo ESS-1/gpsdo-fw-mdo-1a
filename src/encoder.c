@@ -12,12 +12,12 @@ static volatile bool     encoder_press_detected = 0;
 
 static uint32_t          encoder_last_value     = 0;
 
-static bool encoder_is_down()
+static bool encoder_is_down(void)
 {
     return encoder_down_time > encoder_up_time && (HAL_GetTick() - encoder_down_time) > DEBOUNCE_TIME;
 }
 
-bool encoder_get_click()
+bool encoder_get_click(void)
 {
     bool is_down = encoder_is_down();
 
@@ -42,7 +42,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
     }
 }
 
-int32_t encoder_get_step()
+int32_t encoder_get_step(void)
 {
     // Detect rotary encoder value change
     uint32_t new_value = TIM4->CNT / 2;

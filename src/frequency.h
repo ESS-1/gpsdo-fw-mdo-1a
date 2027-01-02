@@ -33,15 +33,15 @@ extern volatile circbuf_t circular_buffer;
 void    circbuf_add(volatile circbuf_t* circbuf, int32_t val);
 int32_t circbuf_sum(volatile circbuf_t* circbuf);
 
-void    frequency_start_backlight();
-void    frequency_start_tracking();
-int32_t frequency_get_error();
+void    frequency_start_backlight(void);
+void    frequency_start_tracking(void);
+int32_t frequency_get_error(void);
 void    frequency_allow_adjustment(bool allow);
-bool    frequency_adjustment_allowed();
+bool    frequency_adjustment_allowed(void);
 
 // Returns ppb * 100
-int32_t frequency_get_inst_ppb_x100();
+int32_t frequency_get_inst_ppb_x100(void);
 
-void frequency_update_ppb_and_stability();
+void frequency_update_ppb_and_stability(void);
 
 #endif

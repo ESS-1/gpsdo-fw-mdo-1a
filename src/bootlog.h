@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-void bootlog_init();
+void bootlog_init(void);
 void bootlog_add(const char* msg);
 void bootlog_set_status(bool status);
 void bootlog_error(const char* msg);

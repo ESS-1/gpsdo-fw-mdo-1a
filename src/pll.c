@@ -20,7 +20,7 @@ static void pll_enable_output(uint8_t output, bool enable)
     si5351_EnableOutputs(pll_enabled_outputs);
 }
 
-bool pll_init_primary_pll()
+bool pll_init_primary_pll(void)
 {
     si5351_Init(0, SI5351_CRYSTAL_LOAD_6PF, true);
 
@@ -47,12 +47,12 @@ bool pll_init_primary_pll()
     return true;
 }
 
-bool pll_wait_primary_lock()
+bool pll_wait_primary_lock(void)
 {
     return si5351_WaitPLLReady(SI5351_PLL_A, 2000);
 }
 
-void pll_enable_primary_output()
+void pll_enable_primary_output(void)
 {
     // Enable output
     pll_enable_output(0, true);
@@ -108,7 +108,7 @@ void pll_configure_output(uint8_t output, const OutFreqConfig* config, uint8_t d
     }
 }
 
-void pll_run()
+void pll_run(void)
 {
     // Update every 0.5 seconds
     if (!timer_is_elapsed(&pll_status_last_update, 500, false)) {

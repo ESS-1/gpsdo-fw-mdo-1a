@@ -30,12 +30,12 @@ int32_t circbuf_sum(volatile circbuf_t* circbuf)
     return sum;
 }
 
-void frequency_start_backlight()
+void frequency_start_backlight(void)
 {
     HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3);
 }
 
-void frequency_start_tracking()
+void frequency_start_tracking(void)
 {
     HAL_TIM_Base_Start_IT(&htim1);
     HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
@@ -44,9 +44,9 @@ void frequency_start_tracking()
 
 void frequency_allow_adjustment(bool allow) { allow_adjustment = allow; }
 
-bool frequency_adjustment_allowed() { return allow_adjustment; }
+bool frequency_adjustment_allowed(void) { return allow_adjustment; }
 
-int32_t frequency_get_error()
+int32_t frequency_get_error(void)
 {
     if (!frequency) {
         return PPB_UNSET_VALUE;
@@ -55,7 +55,7 @@ int32_t frequency_get_error()
     }
 }
 
-static int32_t frequency_calculate_ppb_x100()
+static int32_t frequency_calculate_ppb_x100(void)
 {
     if (num_samples == 0) {
         return PPB_UNSET_VALUE;
@@ -67,7 +67,7 @@ static int32_t frequency_calculate_ppb_x100()
     return (int64_t)circbuf_sum(&circular_buffer) * 1000000000 * 100 / ((int64_t)HAL_RCC_GetHCLKFreq() * num_samples);
 }
 
-int32_t frequency_get_inst_ppb_x100()
+int32_t frequency_get_inst_ppb_x100(void)
 {
     if (ppb_frequency_error == PPB_UNSET_VALUE) {
         return PPB_UNSET_VALUE;
@@ -92,7 +92,7 @@ static FrequencyStability frequency_get_stability_level(uint32_t stableThreshold
     return FREQ_STABILITY_UNSTABLE;
 }
 
-void frequency_update_ppb_and_stability()
+void frequency_update_ppb_and_stability(void)
 {
     int32_t new_ppb = frequency_calculate_ppb_x100();
     if (new_ppb == frequency_ppb_x100) {

@@ -83,7 +83,7 @@ bool ui_is_captured(const UIElement* element)
     return (ui_current_screen != NULL) && ui_current_screen->is_input_captured && (ui_current_screen->focused_element == element);
 }
 
-UIScreen* ui_get_active_screen()
+UIScreen* ui_get_active_screen(void)
 {
     return ui_screen_to_show_pending
         ? ui_screen_to_show
@@ -146,7 +146,7 @@ void ui_show_screen_preserve_previous(UIScreen* screen)
     ui_show_screen_impl(screen, ui_previous_screen);
 }
 
-void ui_run()
+void ui_run(void)
 {
     if (ui_screen_to_show_pending) {
         // Activate new screen

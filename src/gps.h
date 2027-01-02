@@ -73,9 +73,9 @@ const char* gps_model_type_to_string(uint8_t model);
 
 uint32_t gps_get_module_max_baudrate(uint8_t model);
 void gps_setbaudrate(uint32_t baudrate);
-void gps_reset_uart();
+void gps_reset_uart(void);
 
-void gps_start_it();
-void gps_run();
+void gps_start_it(void);
+void gps_run(void);
 
 #endif

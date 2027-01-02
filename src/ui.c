@@ -1714,7 +1714,7 @@ static void ui_proc_pwm(const UIElement* element, UICommand command, int32_t enc
 //------------------------------------------------------------------------------
 // Trend
 //------------------------------------------------------------------------------
-void ui_trend_init()
+void ui_trend_init(void)
 {
     ui_trend_active_h_scale = (ee_storage.trend_h_scale == UI_Trend_HScale_Auto)
         ? UI_Trend_HScale_2min
@@ -1739,7 +1739,7 @@ static void ui_trend_add_value(uint32_t ppb)
     }
 }
 
-void ui_trend_run()
+void ui_trend_run(void)
 {
     if (!timer_is_elapsed(&ui_trend_last_update, UI_TREND_UPDATE_PERIOD_MS, true)) {
         return;
@@ -2081,7 +2081,7 @@ static void ui_trend_draw_graph(const UIElement* element)
     }
 }
 
-static void ui_trend_coerce_scroll_offset()
+static void ui_trend_coerce_scroll_offset(void)
 {
     TrendHScale scale      = ui_trend_h_scales[ui_trend_active_h_scale];
     uint32_t    max_offset = UI_TREND_BUFFER_SIZE - scale.samples_per_grid;

@@ -28,7 +28,7 @@
 static bool auto_sync_pps_done = false;
 
 
-void init_ext_clock()
+void init_ext_clock(void)
 {
     // MX_GPIO_Init() sets a high level on OCXO_EN; wait for contact bounce to settle before proceeding
     HAL_Delay(750);
@@ -96,7 +96,7 @@ void init_ext_clock()
     HAL_Delay(750);
 }
 
-static void enable_usb()
+static void enable_usb(void)
 {
     // Turn on 1.5K USB D+ pull-up
     HAL_GPIO_WritePin(USB_DP_PULLUP_GPIO_Port, USB_DP_PULLUP_Pin, GPIO_PIN_SET);
@@ -301,7 +301,7 @@ static void restore_defaults_handler(UI_MsgBoxButton result)
     }
 }
 
-void gpsdo()
+void gpsdo(void)
 {
     // Set the status of the latest message in init_ext_clock()
     bootlog_set_status(true);

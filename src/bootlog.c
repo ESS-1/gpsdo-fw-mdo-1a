@@ -12,7 +12,7 @@ void bootlog_write(int32_t x, int32_t y, uint16_t color, const char* msg)
     ST7735_WriteString(1 + x * 7, 1 + y * 11, msg, Font_7x10, color, BOOTLOG_BG_COLOR);
 }
 
-void bootlog_init()
+void bootlog_init(void)
 {
     ST7735_FillScreen(BOOTLOG_BG_COLOR);
 }

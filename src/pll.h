@@ -14,11 +14,11 @@ typedef enum : uint8_t {
 
 extern PllStatus pll_status;
 
-bool pll_init_primary_pll();
-bool pll_wait_primary_lock();
-void pll_enable_primary_output();
+bool pll_init_primary_pll(void);
+bool pll_wait_primary_lock(void);
+void pll_enable_primary_output(void);
 void pll_configure_output(uint8_t output, const OutFreqConfig* config, uint8_t drive_strength);
 
-void pll_run();
+void pll_run(void);
 
 #endif
